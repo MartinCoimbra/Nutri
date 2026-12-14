@@ -1,0 +1,107 @@
+"use client";
+
+import { api } from "@/lib/api-client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useUser } from "./gate";
+import { Icon, Mark } from "./ui";
+
+const patientLinks = [
+  { href: "/hoy", label: "Hoy", icon: "sun" as const },
+  { href: "/plan", label: "Plan", icon: "plan" as const },
+  { href: "/equivalencias", label: "Equivalencias", icon: "search" as const },
+  { href: "/historial", label: "Historial", icon: "cal" as const },
+];
+
+export function PatientFrame({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  return (
+    <div className="app app-patient">
+      <aside className="rail">
+        <div className="rail-brand brand-row">
+          <Mark size={40} />
+          <span>NutriTrack</span>
+        </div>
+        <nav className="dock" aria-label="Secciones">
+          {patientLinks.map((link) => (
+            <Link key={link.href} href={link.href} className={path === link.href ? "on" : ""}>
+              <Icon name={link.icon} />
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        <button className="rail-exit text-btn" onClick={() => logout()} type="button">
+          Salir
+        </button>
+      </aside>
+      <div className="patient-main">
+        <header className="topbar">
+          <div className="brand-row">
+            <Mark size={36} />
+            <span>NutriTrack</span>
+          </div>
+          <button className="text-btn" onClick={() => logout()} type="button">
+            Salir
+          </button>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function PanelFrame({ children }: { children: React.ReactNode }) {
+  const user = useUser();
+  const path = usePathname();
+  const home = path === "/panel";
+  return (
+    <div className="app app-desk">
+      <aside className="side">
+        <div className="brand-row">
+          <Mark size={40} />
+          <span>NutriTrack</span>
+        </div>
+        <div>
+          <p className="kicker">Panel</p>
+          <strong>{user.name}</strong>
+        </div>
+        <Link className={home ? "btn btn-primary" : "btn btn-ghost"} href="/panel">
+          Resumen
+        </Link>
+        <Link className={!home ? "btn btn-primary" : "btn btn-ghost"} href="/panel/pacientes">
+          Pacientes
+        </Link>
+        <button className="text-btn" style={{ justifySelf: "start" }} onClick={() => logout()} type="button">
+          Salir
+        </button>
+      </aside>
+      <div>
+        <header className="mobile-top">
+          <div className="brand-row">
+            <Mark size={36} />
+            <span>NutriTrack</span>
+          </div>
+          <button className="text-btn" onClick={() => logout()} type="button">
+            Salir
+          </button>
+        </header>
+        {children}
+      </div>
+      <nav className="dock mini-dock" aria-label="Panel">
+        <Link href="/panel" className={home ? "on" : ""}>
+          <Icon name="home" />
+          Resumen
+        </Link>
+        <Link href="/panel/pacientes" className={path.startsWith("/panel/pacientes") ? "on" : ""}>
+          <Icon name="people" />
+          Pacientes
+        </Link>
+      </nav>
+    </div>
+  );
+}
+
+async function logout() {
+  await api("/api/auth/logout", { method: "POST" });
+  window.location.href = "/";
+}

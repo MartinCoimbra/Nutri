@@ -1,0 +1,85 @@
+import { mealIndex } from "./format"
+import { roundPortions, summarizeGroup } from "./portions"
+import type { DayItem, DayTotals, GroupSummary, MealType, PlanContent } from "./types"
+
+// El día de hoy mide con el límite vigente.
+// Los días anteriores conservan el límite que estaba guardado al registrar.
+export function buildDayView(input: { live: boolean; plan: PlanContent | null; items: DayItem[] }) {
+  const groups = input.live && input.plan ? liveGroups(input.plan, input.items) : cluster(input.items, false)
+  const meals = groupMeals(input.items)
+  return { groups, meals, totals: dayTotals(groups) }
+}
+
+function liveGroups(plan: PlanContent, items: DayItem[]): GroupSummary[] {
+  const sorted = [...plan.groups].sort((a, b) => a.displayOrder - b.displayOrder)
+  const known = new Set(sorted.map((group) => group.id))
+  const current = sorted.map((group) => {
+    const mine = items.filter((item) => item.groupId === group.id)
+    const sum = summarizeGroup(
+      group.dailyPortionLimit,
+      mine.map((item) => item.portions),
+    )
+    return {
+      id: group.id,
+      name: group.name,
+      description: group.description,
+      color: group.color,
+      unit: group.unit,
+      limit: group.dailyPortionLimit,
+      archived: false,
+      ...sum,
+    }
+  })
+  const orphans = items.filter((item) => !known.has(item.groupId))
+  return [...current, ...cluster(orphans, true)]
+}
+
+function cluster(items: DayItem[], archived: boolean): GroupSummary[] {
+  const buckets = new Map<string, DayItem[]>()
+  for (const item of items) {
+    const list = buckets.get(item.groupId) ?? []
+    list.push(item)
+    buckets.set(item.groupId, list)
+  }
+  return [...buckets.values()].map((list) => {
+    const first = list[0]
+    const sum = summarizeGroup(
+      first.limit,
+      list.map((item) => item.portions),
+    )
+    return {
+      id: first.groupId,
+      name: first.groupName,
+      description: "",
+      color: first.groupColor,
+      unit: first.unit,
+      limit: first.limit,
+      archived,
+      ...sum,
+    }
+  })
+}
+
+function groupMeals(items: DayItem[]) {
+  const buckets = new Map<MealType, DayItem[]>()
+  for (const item of items) {
+    const list = buckets.get(item.mealType) ?? []
+    list.push(item)
+    buckets.set(item.mealType, list)
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => mealIndex(a[0]) - mealIndex(b[0]))
+    .map(([mealType, mealItems]) => ({
+      mealType,
+      items: [...mealItems].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    }))
+}
+
+export function dayTotals(groups: GroupSummary[]): DayTotals {
+  const active = groups.filter((group) => !group.archived)
+  const allowed = roundPortions(active.reduce((sum, group) => sum + group.limit, 0))
+  const consumed = roundPortions(groups.reduce((sum, group) => sum + group.consumed, 0))
+  const remaining = roundPortions(active.reduce((sum, group) => sum + Math.max(group.remaining, 0), 0))
+  const overGroups = groups.filter((group) => group.status === "over").map((group) => group.name)
+  return { allowed, consumed, remaining, overGroups }
+}
