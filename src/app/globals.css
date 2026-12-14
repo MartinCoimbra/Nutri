@@ -133,20 +133,6 @@ label.btn input { display: none; }
 .btn.desk-add { display: none; }
 .text-btn { border: 0; background: transparent; color: var(--muted); font-weight: 650; padding: 8px; }
 
-.demos { display: grid; gap: 8px; }
-.demo {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  border-radius: 18px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  background: #faf7f2;
-}
-.demo b { display: block; }
-.demo small { color: var(--muted); }
-
 .error {
   background: #fff1ec;
   color: #9a3b28;

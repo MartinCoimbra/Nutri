@@ -63,3 +63,12 @@ alter table patients enable row level security;
 alter table plans enable row level security;
 alter table meals enable row level security;
 alter table consumptions enable row level security;
+
+grant usage on schema public to service_role;
+grant select, insert, update, delete on
+  public.users,
+  public.patients,
+  public.plans,
+  public.meals,
+  public.consumptions
+to service_role;

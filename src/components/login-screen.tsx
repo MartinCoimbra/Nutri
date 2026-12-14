@@ -5,15 +5,6 @@ import type { PublicUser } from "@/lib/types";
 import { useEffect, useState } from "react";
 import { Mark, Splash } from "./ui";
 
-const demos =
-  process.env.NODE_ENV === "production"
-    ? []
-    : [
-        { role: "Paciente", name: "Ana López", email: "ana@nutritrack.app", password: "ana123" },
-        { role: "Nutricionista", name: "Lucía Fernández", email: "lucia@nutritrack.app", password: "lucia123" },
-        { role: "Sin plan", name: "Joaquín Pérez", email: "joaquin@nutritrack.app", password: "joaquin123" },
-      ];
-
 export function LoginScreen() {
   const [ready, setReady] = useState(false);
   const [email, setEmail] = useState("");
@@ -29,13 +20,13 @@ export function LoginScreen() {
       .catch(() => setReady(true));
   }, []);
 
-  async function submit(nextEmail = email, nextPassword = password) {
+  async function submit() {
     setPending(true);
     setError("");
     try {
       const data = await api<{ user: PublicUser }>("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: nextEmail, password: nextPassword }),
+        body: JSON.stringify({ email, password }),
       });
       window.location.href = data.user.role === "NUTRITIONIST" ? "/panel" : "/hoy";
     } catch (caught) {
@@ -81,33 +72,6 @@ export function LoginScreen() {
         <button className="btn btn-primary btn-block" disabled={pending} type="submit">
           {pending ? "Entrando…" : "Entrar"}
         </button>
-        {demos.length > 0 && (
-        <div className="demos">
-          <p className="kicker">Cuentas de demostración</p>
-          {demos.map((demo) => (
-            <button
-              key={demo.email}
-              className="demo"
-              type="button"
-              onClick={() => {
-                setEmail(demo.email);
-                setPassword(demo.password);
-                void submit(demo.email, demo.password);
-              }}
-            >
-              <span>
-                <b>{demo.name}</b>
-                <small>{demo.role}</small>
-              </span>
-              <small>
-                {demo.email}
-                <br />
-                {demo.password}
-              </small>
-            </button>
-          ))}
-        </div>
-        )}
       </form>
     </main>
   );
