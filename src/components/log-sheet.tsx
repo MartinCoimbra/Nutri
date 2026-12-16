@@ -1,7 +1,7 @@
 "use client";
 
-import { formatNum, MEAL_LABEL, parseAmount } from "@/lib/format";
-import { portionsForQuantity, roundPortions } from "@/lib/portions";
+import { formatNum, MEAL_LABEL, parseAmount, suggestedMeal } from "@/lib/format";
+import { portionsForQuantity, scaleQuantity } from "@/lib/portions";
 import type { DayItem, MealType, PlanContent } from "@/lib/types";
 import { MEAL_TYPES } from "@/lib/types";
 import { useEffect, useMemo, useState } from "react";
@@ -38,7 +38,7 @@ export function LogSheet({
   const [custom, setCustom] = useState(editing ? String(editing.quantity).replace(".", ",") : "");
   const [chosen, setChosen] = useState<number | null>(editing ? null : 1);
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
+  const [saved, setSaved] = useState("");
 
   const selectedGroup = catalog.groups.find((item) => item.id === (group || editing?.groupId));
   const food = useMemo(() => {
@@ -51,7 +51,7 @@ export function LogSheet({
 
   const quantity = food
     ? chosen !== null
-      ? roundPortions(food.equivalence.quantity * chosen)
+      ? scaleQuantity(food.equivalence.quantity, chosen)
       : parseAmount(custom)
     : parseAmount(custom);
 
@@ -59,8 +59,12 @@ export function LogSheet({
     food && quantity && quantity > 0
       ? portionsForQuantity(food.equivalence, quantity)
       : editing && quantity && quantity > 0 && editing.quantity > 0
-        ? roundPortions(editing.portions * (quantity / editing.quantity))
+        ? portionsForQuantity({ quantity: editing.quantity, portions: editing.portions }, quantity)
         : null;
+
+  useEffect(() => {
+    if (!editing) setMeal(suggestedMeal());
+  }, [editing]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -85,8 +89,16 @@ export function LogSheet({
     setError("");
     try {
       await onSave({ mealType: meal, equivalenceId: foodId, quantity });
-      setDone(formatNum(portions));
-      window.setTimeout(onClose, 680);
+      if (editing) {
+        onClose();
+        return;
+      }
+      setSaved(`Sumamos ${formatNum(portions)} porciones. Podés cargar otro.`);
+      setFoodId("");
+      setQuery("");
+      setChosen(1);
+      setCustom("");
+      setStep(group ? "food" : "group");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "No se pudo guardar");
     }
@@ -100,19 +112,14 @@ export function LogSheet({
         <header className="sheet-head">
           <div>
             <p className="kicker">{editing ? "Editar registro" : "Registrar"}</p>
-            <h2 id="log-title">{done ? "Listo" : "Comida"}</h2>
+            <h2 id="log-title">Comida</h2>
           </div>
           <button className="icon-btn" onClick={onClose} type="button" aria-label="Cerrar">
             ×
           </button>
         </header>
-        {done ? (
-          <div className="done">
-            <strong>+{done}</strong>
-            <span>porciones sumadas</span>
-          </div>
-        ) : (
-          <>
+        <>
+            {saved && <p className="notice">{saved}</p>}
             <div className="chips" aria-label="Horario">
               {MEAL_TYPES.map((type) => (
                 <button key={type} className={meal === type ? "chip on" : "chip"} type="button" onClick={() => setMeal(type)}>
@@ -194,7 +201,9 @@ export function LogSheet({
                     </p>
                   </div>
                   {food && (
-                    <div className="seg">
+                    <>
+                    <p className="hint">Estas opciones son porciones, no la cantidad del alimento.</p>
+                    <div className="seg" aria-label="Porciones">
                       {presets.map((preset) => (
                         <button
                           key={preset}
@@ -209,12 +218,13 @@ export function LogSheet({
                         </button>
                       ))}
                     </div>
+                    </>
                   )}
                   <label className="field">
                     <span>Cantidad exacta {food ? `(${food.equivalence.unit})` : editing ? `(${editing.quantityUnit})` : ""}</span>
                     <input
                       inputMode="decimal"
-                      value={chosen !== null && food ? String(roundPortions(food.equivalence.quantity * chosen)).replace(".", ",") : custom}
+                      value={chosen !== null && food ? formatNum(scaleQuantity(food.equivalence.quantity, chosen)) : custom}
                       onChange={(event) => {
                         setChosen(null);
                         setCustom(event.target.value);
@@ -231,7 +241,7 @@ export function LogSheet({
             </div>
             {step === "amount" && (
               <div className="step" style={{ gap: 8 }}>
-                <button className="btn btn-primary btn-block" type="button" disabled={pending || Boolean(done)} onClick={() => void confirm()}>
+                <button className="btn btn-primary btn-block" type="button" disabled={pending} onClick={() => void confirm()}>
                   {pending ? "Guardando…" : editing ? "Guardar cambios" : `Sumar a ${MEAL_LABEL[meal].toLowerCase()}`}
                 </button>
                 {editing && onDelete && (
@@ -241,8 +251,12 @@ export function LogSheet({
                 )}
               </div>
             )}
-          </>
-        )}
+            {!editing && (
+              <button className="btn btn-block" type="button" onClick={onClose}>
+                Listo
+              </button>
+            )}
+        </>
       </section>
     </>
   );

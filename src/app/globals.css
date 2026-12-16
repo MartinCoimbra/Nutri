@@ -306,6 +306,42 @@ label.btn input { display: none; }
 .search { position: sticky; top: 0; background: #fffdfb; padding-bottom: 4px; }
 .done { display: grid; place-items: center; min-height: 220px; text-align: center; gap: 8px; }
 .done strong { font-family: var(--font-display), Georgia, serif; font-size: 64px; }
+.notice { background: var(--sage); color: var(--forest); border-radius: 14px; padding: 10px 12px; font-weight: 650; }
+.ask {
+  position: fixed;
+  z-index: 22;
+  left: 16px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #d8f3e4;
+  color: var(--forest);
+  font-weight: 750;
+  font-size: 13px;
+  padding: 10px 14px;
+  box-shadow: 0 10px 24px rgba(30, 77, 58, 0.16);
+}
+.achievements { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.achievements .stat { padding: 12px; }
+.achievements .stat b { font-size: 32px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 168px; margin-top: 12px; }
+.week button {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  align-items: end;
+  gap: 6px;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.week i { display: block; width: 100%; border-radius: 12px 12px 6px 6px; background: var(--forest); min-height: 8px; }
+.week i.hot { background: var(--clay); }
+.week i.empty { background: #efeae3; height: 8px !important; }
+.week span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+.week b { font-family: var(--font-display), Georgia, serif; font-size: 16px; }
+.week button.on i { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .toast {
   position: fixed;
@@ -446,6 +482,7 @@ label.btn input { display: none; }
   }
   .app-patient .rail-brand { display: flex; }
   .app-patient .rail-exit { display: inline-flex; margin-top: 8px; justify-content: flex-start; }
+  .app-patient .ask { position: static; box-shadow: none; justify-content: flex-start; }
   .app-patient .dock {
     position: static;
     left: auto;

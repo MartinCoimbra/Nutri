@@ -62,7 +62,16 @@ export function normalizePlan(input: unknown): PlanContent {
     if (ids.has(food.id)) throw new HttpError(400, "Hay un consumo libre repetido")
     ids.add(food.id)
   }
-  return { name, description, indications, groups, freeFoods }
+  return { name, description, indications, whatsapp: phone(source.whatsapp), groups, freeFoods }
+}
+
+function phone(value: unknown) {
+  if (value == null || value === "") return ""
+  const clean = String(value).replace(/[\s()-]/g, "")
+  if (!/^\+?[0-9]{8,15}$/.test(clean)) {
+    throw new HttpError(400, "El WhatsApp tiene que tener el código de país, sin espacios. Por ejemplo 59899123456.")
+  }
+  return clean.replace(/^\+/, "")
 }
 
 function normalizeGroup(input: unknown, index: number): FoodGroup {

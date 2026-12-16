@@ -59,11 +59,17 @@ export function firstName(name: string) {
 }
 
 export function suggestedMeal(date = new Date()): MealType {
-  const hour = date.getHours()
-  if (hour < 11) return "BREAKFAST"
-  if (hour < 16) return "LUNCH"
-  if (hour < 19) return "SNACK"
+  const minutes = date.getHours() * 60 + date.getMinutes()
+  if (minutes < 11 * 60) return "BREAKFAST"
+  if (minutes < 15 * 60 + 30) return "LUNCH"
+  if (minutes < 19 * 60) return "SNACK"
   return "DINNER"
+}
+
+export function whatsappHref(phone: string, text: string) {
+  const digits = phone.replace(/[^\d]/g, "")
+  if (digits.length < 8) return ""
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }
 
 export function parseAmount(raw: string) {

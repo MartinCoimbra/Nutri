@@ -67,7 +67,7 @@ function PlanBody() {
           </div>
           {group.description && <p className="hint">{group.description}</p>}
           <div>
-            {group.equivalences.slice(0, 3).map((food) => (
+            {group.equivalences.map((food) => (
               <div className="food-line" key={food.id}>
                 <b>{food.foodName}</b>
                 <span>
@@ -76,9 +76,6 @@ function PlanBody() {
               </div>
             ))}
           </div>
-          <Link className="linkish" href={`/equivalencias?grupo=${group.id}`}>
-            Ver las {group.equivalences.length} equivalencias
-          </Link>
         </article>
       ))}
       </div>

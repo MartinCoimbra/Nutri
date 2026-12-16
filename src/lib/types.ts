@@ -39,6 +39,7 @@ export type PlanContent = {
   name: string
   description: string
   indications: string
+  whatsapp?: string
   groups: FoodGroup[]
   freeFoods: FreeFood[]
 }
@@ -171,6 +172,7 @@ export type DayResponse = {
   version: number
   changeSummary: string
   nutritionistName: string
+  nutritionistWhatsapp: string
   patientName: string
   planName: string | null
   indications: string

@@ -60,6 +60,24 @@ function cluster(items: DayItem[], archived: boolean): GroupSummary[] {
   })
 }
 
+export function combineItems(items: DayItem[]): Array<DayItem & { ids: string[] }> {
+  const order: string[] = []
+  const map = new Map<string, DayItem & { ids: string[] }>()
+  for (const item of items) {
+    const key = `${item.mealType}\0${item.equivalenceId}\0${item.foodName}\0${item.quantityUnit}\0${item.groupId}`
+    const found = map.get(key)
+    if (!found) {
+      order.push(key)
+      map.set(key, { ...item, ids: [item.id] })
+      continue
+    }
+    found.quantity = roundPortions(found.quantity + item.quantity)
+    found.portions = roundPortions(found.portions + item.portions)
+    found.ids.push(item.id)
+  }
+  return order.map((key) => map.get(key)!)
+}
+
 function groupMeals(items: DayItem[]) {
   const buckets = new Map<MealType, DayItem[]>()
   for (const item of items) {

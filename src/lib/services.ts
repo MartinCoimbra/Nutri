@@ -318,6 +318,7 @@ function dayFor(db: Database, user: User, date: string, today: string): DayRespo
     version: plan?.version ?? 0,
     changeSummary: plan?.changeSummary ?? "",
     nutritionistName: nutritionist?.name ?? "Tu nutricionista",
+    nutritionistWhatsapp: plan?.published?.whatsapp ?? "",
     patientName: user.name,
     planName: plan?.published?.name ?? null,
     indications: plan?.published?.indications ?? "",

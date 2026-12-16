@@ -1,9 +1,9 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { addDays, firstName, formatLong, formatNum, greeting, isoDate, isIsoDate, MEAL_LABEL, suggestedMeal } from "@/lib/format";
+import { combineItems } from "@/lib/day";
+import { addDays, firstName, formatLong, formatNum, greeting, isoDate, isIsoDate, MEAL_LABEL } from "@/lib/format";
 import type { DayItem, DayResponse, GroupSummary, MealType } from "@/lib/types";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Gate } from "./gate";
@@ -30,7 +30,8 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
   const [error, setError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [log, setLog] = useState<null | { groupId?: string; equivalenceId?: string; editing?: DayItem | null }>(null);
+  const [log, setLog] = useState<null | { groupId?: string; equivalenceId?: string; editing?: (DayItem & { ids: string[] }) | null }>(null);
+  const [focusGroup, setFocusGroup] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -71,17 +72,32 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
             method: "POST",
             body: JSON.stringify({ ...input, date, today }),
           });
-      setDay(next);
+      if (log.editing && log.editing.ids.length > 1) {
+        const [, ...extra] = log.editing.ids;
+        let latest = next;
+        for (const id of extra) {
+          latest = await api<DayResponse>(`/api/patient/consumption/${id}?today=${today}`, { method: "DELETE" });
+        }
+        setDay(latest);
+      } else {
+        setDay(next);
+      }
       setToast(log.editing ? "Actualizamos el registro" : "Comida registrada");
+      if (log.editing) setLog(null);
     } finally {
       setPending(false);
     }
   }
 
-  async function remove(item: DayItem) {
+  async function remove(item: DayItem & { ids?: string[] }) {
     setPending(true);
     try {
-      setDay(await api<DayResponse>(`/api/patient/consumption/${item.id}?today=${today}`, { method: "DELETE" }));
+      const ids = item.ids?.length ? item.ids : [item.id];
+      let latest: DayResponse | null = null;
+      for (const id of ids) {
+        latest = await api<DayResponse>(`/api/patient/consumption/${id}?today=${today}`, { method: "DELETE" });
+      }
+      if (latest) setDay(latest);
       setLog(null);
       setToast("Eliminamos el registro");
     } catch (caught) {
@@ -105,6 +121,12 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
   const ratio = day.totals.allowed > 0 ? day.totals.consumed / day.totals.allowed : 0;
   const complete = day.totals.allowed > 0 && day.totals.remaining === 0 && day.totals.overGroups.length === 0;
   const hot = day.totals.consumed > day.totals.allowed + 0.001;
+  const shownMeals = day.meals
+    .map((meal) => ({
+      mealType: meal.mealType,
+      items: combineItems(meal.items).filter((item) => !focusGroup || item.groupId === focusGroup),
+    }))
+    .filter((meal) => meal.items.length > 0);
 
   return (
     <>
@@ -189,19 +211,35 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
         {day.groups.length > 0 && (
           <div className="groups">
             {day.groups.map((group) => (
-              <GroupCard key={group.id} group={group} onAdd={() => setLog({ groupId: group.id })} />
+              <GroupCard
+                key={group.id}
+                group={group}
+                onAdd={() => setLog({ groupId: group.id })}
+                onSee={() => {
+                  setFocusGroup(group.id);
+                  document.getElementById("comiste")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              />
             ))}
           </div>
         )}
           </div>
-        <section className="day-side">
-          <h2 style={{ fontSize: 32 }}>{day.live ? "Hoy comiste" : "Ese día"}</h2>
-          {day.meals.length === 0 && <p className="hint">Todavía no hay comidas en este día.</p>}
-          {day.meals.map((meal) => (
+        <section className="day-side" id="comiste">
+          <div className="ghead">
+            <h2 style={{ fontSize: 32 }}>{day.live ? "Hoy comiste" : "Ese día"}</h2>
+            {focusGroup && (
+              <button className="linkish" type="button" onClick={() => setFocusGroup(null)}>
+                Ver todo
+              </button>
+            )}
+          </div>
+          {focusGroup && <p className="hint">{day.groups.find((group) => group.id === focusGroup)?.name}</p>}
+          {shownMeals.length === 0 && <p className="hint">{focusGroup ? "Todavía no registraste este grupo." : "Todavía no hay comidas en este día."}</p>}
+          {shownMeals.map((meal) => (
             <div className="meal" key={meal.mealType}>
               <h3>{MEAL_LABEL[meal.mealType]}</h3>
               {meal.items.map((item) => (
-                <article className="food" key={item.id}>
+                <article className="food" key={item.ids.join("-")}>
                   <div>
                     <b>{item.foodName}</b>
                     <span style={{ display: "block" }}>
@@ -231,7 +269,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
       {log && day.catalog && (
         <LogSheet
           catalog={day.catalog}
-          mealType={log.editing?.mealType || suggestedMeal()}
+          mealType={log.editing?.mealType || "LUNCH"}
           groupId={log.groupId}
           equivalenceId={log.equivalenceId}
           editing={log.editing}
@@ -245,7 +283,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
   );
 }
 
-function GroupCard({ group, onAdd }: { group: GroupSummary; onAdd: () => void }) {
+function GroupCard({ group, onAdd, onSee }: { group: GroupSummary; onAdd: () => void; onSee: () => void }) {
   const ratio = group.limit > 0 ? group.consumed / group.limit : group.consumed > 0 ? 1 : 0;
   const amount = group.status === "met" ? formatNum(group.limit) : formatNum(Math.abs(group.remaining));
   const caption = group.archived ? "del registro anterior" : group.status === "over" ? "de más" : group.status === "met" ? "completas" : "disponibles";
@@ -275,9 +313,9 @@ function GroupCard({ group, onAdd }: { group: GroupSummary; onAdd: () => void })
         )}
       </div>
       {group.status === "over" && <p className="warn">Pasaste la porción de este grupo. Podés seguir registrando.</p>}
-      <Link className="linkish" href={`/equivalencias?grupo=${group.id}`}>
-        Ver alimentos
-      </Link>
+      <button className="linkish" type="button" onClick={onSee}>
+        Lo que comiste
+      </button>
     </article>
   );
 }

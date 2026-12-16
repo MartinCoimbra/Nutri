@@ -269,6 +269,16 @@ function Editor({ id }: { id: string }) {
           <span>Indicaciones</span>
           <textarea value={draft.indications} onChange={(event) => setDraft({ ...draft, indications: event.target.value })} />
         </label>
+        <label className="field">
+          <span>WhatsApp para dudas</span>
+          <input
+            inputMode="tel"
+            placeholder="59899123456"
+            value={draft.whatsapp ?? ""}
+            onChange={(event) => setDraft({ ...draft, whatsapp: event.target.value })}
+          />
+          <small className="hint">Código de país, sin espacios. El paciente lo ve como un botón de dudas. Hay que publicar el plan para que aparezca.</small>
+        </label>
         {detail.plan.pending && !dirty && <p className="hint">Hay cambios guardados que {patient.name.split(" ")[0]} todavía no ve.</p>}
         {dirty && <p className="hint">Hay cambios sin guardar en este borrador.</p>}
       </section>

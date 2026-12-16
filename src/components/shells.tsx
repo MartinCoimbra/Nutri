@@ -1,8 +1,11 @@
 "use client";
 
 import { api } from "@/lib/api-client";
+import { whatsappHref } from "@/lib/format";
+import type { PlanResponse } from "@/lib/types";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useUser } from "./gate";
 import { Icon, Mark } from "./ui";
 
@@ -10,7 +13,7 @@ const patientLinks = [
   { href: "/hoy", label: "Hoy", icon: "sun" as const },
   { href: "/plan", label: "Plan", icon: "plan" as const },
   { href: "/equivalencias", label: "Equivalencias", icon: "search" as const },
-  { href: "/historial", label: "Historial", icon: "cal" as const },
+  { href: "/historial", label: "Actividad", icon: "cal" as const },
 ];
 
 export function PatientFrame({ children }: { children: React.ReactNode }) {
@@ -30,6 +33,7 @@ export function PatientFrame({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        <Doubts />
         <button className="rail-exit text-btn" onClick={() => logout()} type="button">
           Salir
         </button>
@@ -98,6 +102,21 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
     </div>
+  );
+}
+
+function Doubts() {
+  const [href, setHref] = useState("");
+  useEffect(() => {
+    api<PlanResponse>("/api/patient/plan")
+      .then((data) => setHref(whatsappHref(data.plan?.whatsapp ?? "", "Hola, tengo una duda del plan.")))
+      .catch(() => setHref(""));
+  }, []);
+  if (!href) return null;
+  return (
+    <a className="ask" href={href} target="_blank" rel="noreferrer">
+      Dudas
+    </a>
   );
 }
 

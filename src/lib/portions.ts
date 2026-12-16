@@ -4,6 +4,12 @@ export function roundPortions(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
+// La cantidad del alimento se guarda con 3 decimales.
+// Redondear antes a 2 convierte 0,125 de palta en 0,13 y la porción queda en 0,52.
+export function scaleQuantity(base: number, times: number) {
+  return Math.round((base * times + Number.EPSILON) * 1000) / 1000
+}
+
 export function portionsForQuantity(
   equivalence: { quantity: number; portions: number },
   quantityConsumed: number,

@@ -44,6 +44,8 @@ export function interpretLines(lines: PdfLine[], fallbackName: string): ImportRe
   let current: OpenGroup | null = null
   let coverName = ""
   let pendingFree = ""
+  let eggLimit = 0
+  let eggClaraFree = false
 
   function flushFreeLine() {
     if (!pendingFree) return
@@ -93,17 +95,10 @@ export function interpretLines(lines: PdfLine[], fallbackName: string): ImportRe
     }
 
     const egg = text.match(/^huevo\s*:\s*hasta\s+(\d+)\s+unidades?\b(.*)$/i)
-    if (egg && current) {
-      current.extras.push({
-        foodName: "Huevo",
-        quantity: Number(egg[1]),
-        unit: "unidades",
-        portions: 1,
-        notes: /clara/i.test(egg[2]) && /libre/i.test(egg[2]) ? "Hasta esa cantidad por día. La clara es libre." : "Hasta esa cantidad por día",
-      })
-      if (/clara/i.test(egg[2]) && /libre/i.test(egg[2])) {
-        pushFree(freeFoods, "Clara de huevo: El plan la marca como libre")
-      }
+    if (egg) {
+      eggLimit = Number(egg[1])
+      eggClaraFree = eggClaraFree || (/clara/i.test(egg[2]) && /libre/i.test(egg[2]))
+      if (eggClaraFree) pushFree(freeFoods, "Clara de huevo: El plan la marca como libre")
       continue
     }
 
@@ -154,6 +149,22 @@ export function interpretLines(lines: PdfLine[], fallbackName: string): ImportRe
   }
   flushFreeLine()
   flushGroup()
+  if (eggLimit > 0) {
+    groups.push({
+      name: "Huevos",
+      description: "No reemplaza a la carne. Cada huevo es una porción de este grupo.",
+      dailyPortionLimit: eggLimit,
+      equivalences: [
+        {
+          foodName: "Huevo",
+          quantity: 1,
+          unit: "unidad",
+          portions: 1,
+          notes: eggClaraFree ? "La clara es libre." : "",
+        },
+      ],
+    })
+  }
 
   for (const line of blocks.free) pushFree(freeFoods, line)
 

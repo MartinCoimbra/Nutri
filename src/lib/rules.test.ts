@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { buildDayView } from "./day"
-import { portionsForQuantity, summarizeGroup } from "./portions"
+import { buildDayView, combineItems } from "./day"
+import { portionsForQuantity, scaleQuantity, summarizeGroup } from "./portions"
 import type { DayItem, PlanContent } from "./types"
 
 test("una papa de 1 porción deja 1 disponible sobre un límite de 2", () => {
@@ -36,6 +36,35 @@ test("la equivalencia convierte cantidad en porciones, también fracciones", () 
   assert.equal(portionsForQuantity({ quantity: 10, portions: 1 }, 5), 0.5)
   assert.equal(portionsForQuantity({ quantity: 0.5, portions: 1 }, 0.5), 1)
   assert.equal(portionsForQuantity({ quantity: 100, portions: 1 }, 50), 0.5)
+  assert.equal(portionsForQuantity({ quantity: 0.25, portions: 1 }, 0.5), 2)
+  assert.equal(scaleQuantity(0.25, 0.5), 0.125)
+  assert.equal(portionsForQuantity({ quantity: 0.25, portions: 1 }, scaleQuantity(0.25, 0.5)), 0.5)
+})
+
+test("en la misma comida, el mismo alimento se muestra sumado", () => {
+  const apple = (id: string, mealType: DayItem["mealType"]): DayItem => ({
+    id,
+    mealId: mealType,
+    mealType,
+    groupId: "g",
+    groupName: "Frutas",
+    groupColor: "#e07a5f",
+    limit: 3,
+    unit: "porción",
+    foodName: "Manzana",
+    quantity: 0.5,
+    quantityUnit: "unidad",
+    portions: 0.5,
+    equivalenceId: "e",
+    createdAt: "2026-12-16T12:00:00.000Z",
+  })
+  const sameMeal = combineItems([apple("a", "LUNCH"), apple("b", "LUNCH"), apple("c", "LUNCH")])
+  assert.equal(sameMeal.length, 1)
+  assert.equal(sameMeal[0].quantity, 1.5)
+  assert.equal(sameMeal[0].portions, 1.5)
+  assert.deepEqual(sameMeal[0].ids, ["a", "b", "c"])
+  const split = combineItems([apple("a", "BREAKFAST"), apple("b", "LUNCH")])
+  assert.equal(split.length, 2)
 })
 
 test("no inventa una equivalencia si la cantidad base es cero", () => {
