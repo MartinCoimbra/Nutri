@@ -4,7 +4,7 @@ import { api } from "@/lib/api-client";
 import { firstName, formatShort, isoDate } from "@/lib/format";
 import type { Overview } from "@/lib/types";
 import Link from "next/link";
-import { MiniWeek } from "./progress-screen";
+import { ClinicCharts, MiniWeek } from "./progress-screen";
 import { useEffect, useState } from "react";
 import { Gate } from "./gate";
 import { PanelFrame } from "./shells";
@@ -46,6 +46,7 @@ function HomeBody() {
           </article>
         ))}
       </div>
+      <ClinicCharts patients={data.patients} today={isoDate(new Date())} />
       <section className="card" style={{ padding: 18 }}>
         <div className="ghead">
           <p className="kicker">Cómo vienen</p>

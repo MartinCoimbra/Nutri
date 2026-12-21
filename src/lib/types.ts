@@ -234,6 +234,7 @@ export type PatientCard = {
     weekLogged: number
     weekInside: number
     week: { date: string; consumed: number; allowed: number; count: number; over: boolean }[]
+    recent: { date: string; count: number; over: boolean }[]
   }
 }
 

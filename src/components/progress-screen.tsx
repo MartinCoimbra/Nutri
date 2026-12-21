@@ -41,6 +41,7 @@ function ListBody() {
         <h1>Cómo vienen</h1>
         <p>Registro de los últimos días. No es una evaluación.</p>
       </div>
+      <ClinicCharts patients={data.patients} today={isoDate(new Date())} />
       <div className="people">
         {data.patients.map((patient) => (
           <Link className="card track-card" key={patient.id} href={`/panel/pacientes/${patient.id}/seguimiento`}>
@@ -207,6 +208,95 @@ function DayDetail({ day }: { day: HistoryDay | undefined }) {
       </div>
       {day.free.length > 0 && <p className="hint" style={{ marginTop: 12 }}>Consumo libre: {day.free.join(", ")}</p>}
     </article>
+  );
+}
+
+export function ClinicCharts({ patients, today }: { patients: Overview["patients"]; today: string }) {
+  const dates = Array.from({ length: 14 }, (_, index) => addDays(today, index - 13));
+  const total = patients.length;
+  const days = dates.map((date) => {
+    const logged = patients.filter((patient) => (patient.tracking.recent.find((day) => day.date === date)?.count ?? 0) > 0);
+    return {
+      date,
+      logged: logged.length,
+      inside: logged.filter((patient) => !patient.tracking.recent.find((day) => day.date === date)?.over).length,
+      over: logged.filter((patient) => patient.tracking.recent.find((day) => day.date === date)?.over).length,
+    };
+  });
+  const loggedToday = days.at(-1)?.logged ?? 0;
+  const loggedWeek = patients.filter((patient) => patient.tracking.weekLogged > 0).length;
+  const ranked = [...patients].sort((a, b) => b.tracking.recent.filter((day) => day.count > 0).length - a.tracking.recent.filter((day) => day.count > 0).length);
+
+  return (
+    <>
+      <div className="achievements">
+        <article className="stat">
+          <b>{loggedToday}</b>
+          <span>registraron hoy</span>
+        </article>
+        <article className="stat">
+          <b>{loggedWeek}</b>
+          <span>con registro esta semana</span>
+        </article>
+        <article className="stat">
+          <b>{total}</b>
+          <span>{total === 1 ? "paciente" : "pacientes"}</span>
+        </article>
+      </div>
+      <section className="card" style={{ padding: 16 }}>
+        <p className="kicker">Todos los pacientes</p>
+        <p className="hint">Cuántos registraron cada día, sobre {total || 0}.</p>
+        <div className="clinic-chart" aria-label="Pacientes que registraron en los últimos 14 días">
+          {days.map((day) => {
+            const height = total > 0 && day.logged > 0 ? `${Math.max(10, (day.logged / total) * 100)}%` : "8px";
+            return (
+              <div key={day.date}>
+                <i className={day.logged === 0 ? "empty" : day.over > day.inside ? "hot" : ""} style={{ height }} />
+                <span>{day.date.slice(-2).replace(/^0/, "")}</span>
+                <b>{day.logged}</b>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section className="card" style={{ padding: 16 }}>
+        <p className="kicker">Dentro del plan y por encima</p>
+        <p className="hint">De quienes registraron ese día.</p>
+        <div className="clinic-chart clinic-split" aria-label="Pacientes dentro del plan o por encima">
+          {days.map((day) => {
+            const base = Math.max(day.logged, 1);
+            return (
+              <div key={day.date}>
+                <div className="split-bar">
+                  <i className="in" style={{ height: day.logged ? `${(day.inside / base) * 100}%` : "0%" }} />
+                  <i className="out" style={{ height: day.logged ? `${(day.over / base) * 100}%` : "0%" }} />
+                </div>
+                <span>{day.date.slice(-2).replace(/^0/, "")}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="hint" style={{ marginTop: 8 }}>Verde: dentro del plan. Coral: algún grupo por encima.</p>
+      </section>
+      <section className="card" style={{ padding: 16 }}>
+        <p className="kicker">Días con registro en 14 días</p>
+        <div className="rank">
+          {ranked.length === 0 && <p className="hint">Todavía no hay pacientes.</p>}
+          {ranked.map((patient) => {
+            const logged = patient.tracking.recent.filter((day) => day.count > 0).length;
+            return (
+              <Link className="rank-row" key={patient.id} href={`/panel/pacientes/${patient.id}/seguimiento`}>
+                <span>{patient.name}</span>
+                <b>
+                  <i style={{ width: `${(logged / 14) * 100}%` }} />
+                </b>
+                <em>{logged}</em>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }
 

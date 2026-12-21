@@ -534,6 +534,11 @@ function patientCard(db: Database, patient: Patient, today: string) {
       over: day?.over ?? false,
     }
   })
+  const recent = Array.from({ length: 14 }, (_, index) => {
+    const date = shiftDate(today, index - 13)
+    const day = map.get(date)
+    return { date, count: day?.count ?? 0, over: day?.over ?? false }
+  })
   const loggedDates = days.filter((day) => day.count > 0 && day.date <= today).map((day) => day.date)
   return {
     id: patient.id,
@@ -549,6 +554,7 @@ function patientCard(db: Database, patient: Patient, today: string) {
       weekLogged: week.filter((day) => day.count > 0).length,
       weekInside: week.filter((day) => day.count > 0 && !day.over).length,
       week,
+      recent,
     },
   }
 }
