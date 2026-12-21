@@ -228,6 +228,18 @@ export type PatientCard = {
   hasPlan: boolean
   pending: boolean
   version: number
+  tracking: {
+    lastLog: string | null
+    streak: number
+    weekLogged: number
+    weekInside: number
+    week: { date: string; consumed: number; allowed: number; count: number; over: boolean }[]
+  }
+}
+
+export type PatientProgress = {
+  patient: { id: string; name: string; status: PatientStatus }
+  days: HistoryDay[]
 }
 
 export type Overview = {

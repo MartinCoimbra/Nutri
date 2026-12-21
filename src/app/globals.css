@@ -256,7 +256,14 @@ label.btn input { display: none; }
   font-weight: 700;
 }
 .dock a.on, .mini-dock a.on { background: var(--forest); color: #f6f3ea; }
-.dock.mini-dock { grid-template-columns: 1fr 1fr; }
+.dock.mini-dock { grid-template-columns: 1fr 1fr 1fr; }
+.track-card, .track-person { display: grid; gap: 10px; align-items: stretch; }
+.track-card h3 { font-size: 22px; }
+.track-card p { color: var(--muted); font-size: 13px; }
+.mini-week { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 4px; height: 42px; margin-top: 4px; }
+.mini-week i { display: block; border-radius: 6px 6px 3px 3px; background: var(--forest); min-height: 4px; }
+.mini-week i.hot { background: var(--clay); }
+.mini-week i.empty { background: #efeae3; }
 .fab {
   position: fixed;
   z-index: 21;

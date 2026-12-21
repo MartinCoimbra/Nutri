@@ -72,8 +72,11 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
         <Link className={home ? "btn btn-primary" : "btn btn-ghost"} href="/panel">
           Resumen
         </Link>
-        <Link className={!home ? "btn btn-primary" : "btn btn-ghost"} href="/panel/pacientes">
+        <Link className={path.startsWith("/panel/pacientes") && !path.endsWith("/seguimiento") ? "btn btn-primary" : "btn btn-ghost"} href="/panel/pacientes">
           Pacientes
+        </Link>
+        <Link className={path.startsWith("/panel/seguimiento") || path.endsWith("/seguimiento") ? "btn btn-primary" : "btn btn-ghost"} href="/panel/seguimiento">
+          Seguimiento
         </Link>
         <button className="text-btn" style={{ justifySelf: "start" }} onClick={() => logout()} type="button">
           Salir
@@ -96,9 +99,13 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
           <Icon name="home" />
           Resumen
         </Link>
-        <Link href="/panel/pacientes" className={path.startsWith("/panel/pacientes") ? "on" : ""}>
+        <Link href="/panel/pacientes" className={path.startsWith("/panel/pacientes") && !path.endsWith("/seguimiento") ? "on" : ""}>
           <Icon name="people" />
           Pacientes
+        </Link>
+        <Link href="/panel/seguimiento" className={path.startsWith("/panel/seguimiento") || path.endsWith("/seguimiento") ? "on" : ""}>
+          <Icon name="cal" />
+          Seguimiento
         </Link>
       </nav>
     </div>

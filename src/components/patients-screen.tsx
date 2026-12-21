@@ -1,10 +1,12 @@
 "use client";
 
 import { api } from "@/lib/api-client";
+import { isoDate } from "@/lib/format";
 import type { Overview } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Gate } from "./gate";
+import { MiniWeek } from "./progress-screen";
 import { PanelFrame } from "./shells";
 
 export function PatientsScreen() {
@@ -27,7 +29,7 @@ function Body() {
   const [pending, setPending] = useState(false);
 
   function load() {
-    api<Overview>("/api/nutritionist/overview").then(setData);
+    api<Overview>(`/api/nutritionist/overview?today=${isoDate(new Date())}`).then(setData);
   }
 
   useEffect(() => {
@@ -83,21 +85,25 @@ function Body() {
       )}
       <div className="people">
       {patients.map((patient) => (
-        <a className="card person" key={patient.id} href={`/panel/pacientes/${patient.id}`}>
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <article className="card person track-person" key={patient.id}>
+          <a href={`/panel/pacientes/${patient.id}`} style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <div className="avatar">{patient.name.slice(0, 1)}</div>
             <div>
               <h3>{patient.name}</h3>
               <p>{patient.email}</p>
             </div>
-          </div>
+          </a>
+          <MiniWeek week={patient.tracking.week} />
           <div className="pills">
             <span className={patient.status === "ACTIVE" ? "pill" : "pill off"}>{patient.status === "ACTIVE" ? "Activo" : "Inactivo"}</span>
             {!patient.hasPlan && <span className="pill wait">Sin plan</span>}
             {patient.pending && <span className="pill wait">Sin publicar</span>}
             {patient.hasPlan && <span className="pill">Versión {patient.version}</span>}
+            <a className="pill" href={`/panel/pacientes/${patient.id}/seguimiento`}>
+              Ver seguimiento
+            </a>
           </div>
-        </a>
+        </article>
       ))}
       </div>
     </div>

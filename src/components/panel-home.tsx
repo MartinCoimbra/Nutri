@@ -1,9 +1,10 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { firstName, formatShort } from "@/lib/format";
+import { firstName, formatShort, isoDate } from "@/lib/format";
 import type { Overview } from "@/lib/types";
 import Link from "next/link";
+import { MiniWeek } from "./progress-screen";
 import { useEffect, useState } from "react";
 import { Gate } from "./gate";
 import { PanelFrame } from "./shells";
@@ -21,7 +22,7 @@ export function PanelHome() {
 function HomeBody() {
   const [data, setData] = useState<Overview | null>(null);
   useEffect(() => {
-    api<Overview>("/api/nutritionist/overview").then(setData);
+    api<Overview>(`/api/nutritionist/overview?today=${isoDate(new Date())}`).then(setData);
   }, []);
   if (!data) return <div className="skel" />;
   const stats = [
@@ -45,6 +46,28 @@ function HomeBody() {
           </article>
         ))}
       </div>
+      <section className="card" style={{ padding: 18 }}>
+        <div className="ghead">
+          <p className="kicker">Cómo vienen</p>
+          <Link className="linkish" href="/panel/seguimiento">
+            Ver seguimiento
+          </Link>
+        </div>
+        <div className="people" style={{ marginTop: 12 }}>
+          {data.patients.length === 0 && <p className="hint">Todavía no hay pacientes.</p>}
+          {data.patients.slice(0, 4).map((patient) => (
+            <Link className="card person" key={patient.id} href={`/panel/pacientes/${patient.id}/seguimiento`}>
+              <div>
+                <b>{patient.name}</b>
+                <p className="hint">
+                  {patient.tracking.weekLogged} {patient.tracking.weekLogged === 1 ? "día" : "días"} esta semana · racha {patient.tracking.streak}
+                </p>
+              </div>
+              <MiniWeek week={patient.tracking.week} />
+            </Link>
+          ))}
+        </div>
+      </section>
       <section className="card" style={{ padding: 18 }}>
         <p className="kicker">Últimas publicaciones</p>
         <div className="timeline" style={{ marginTop: 12 }}>

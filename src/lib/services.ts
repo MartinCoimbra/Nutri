@@ -82,49 +82,17 @@ export async function getHistory(user: User, today: string) {
   if (!isIsoDate(today)) throw new HttpError(400, "La fecha no es válida")
   const db = await readDb()
   const { patient, plan } = patientContext(db, user)
-  const dates = new Set(mealsOf(db, patient.id).map((meal) => meal.date))
-  dates.add(today)
-  const days: HistoryDay[] = [...dates].sort().map((date) => {
-    const view = buildDayView({
-      live: date === today,
-      plan: plan?.published ?? null,
-      items: itemsFor(db, patient.id, date),
-    })
-    return {
-      date,
-      consumed: view.totals.consumed,
-      allowed: view.totals.allowed,
-      count: view.meals.reduce((sum, meal) => sum + meal.items.length, 0),
-      over: view.totals.overGroups.length > 0,
-      groups: (plan?.published?.groups ?? view.groups.filter((group) => !group.archived)).map((group) => {
-        const logged = view.groups.find((item) => item.id === group.id)
-        return {
-          id: group.id,
-          name: group.name,
-          color: group.color,
-          consumed: logged?.consumed ?? 0,
-          limit: logged?.limit ?? ("dailyPortionLimit" in group ? group.dailyPortionLimit : group.limit),
-        }
-      }),
-      meals: view.meals.map((meal) => {
-        const portions = meal.items.filter((item) => item.groupId !== FREE_GROUP_ID)
-        const buckets = new Map<string, { id: string; name: string; color: string; consumed: number; limit: number }>()
-        for (const item of portions) {
-          const current = buckets.get(item.groupId)
-          if (current) current.consumed = roundPortions(current.consumed + item.portions)
-          else buckets.set(item.groupId, { id: item.groupId, name: item.groupName, color: item.groupColor, consumed: item.portions, limit: item.limit })
-        }
-        return {
-          mealType: meal.mealType,
-          portions: roundPortions(portions.reduce((sum, item) => sum + item.portions, 0)),
-          groups: [...buckets.values()],
-          foods: [...new Set(meal.items.map((item) => item.foodName))],
-        }
-      }),
-      free: view.meals.flatMap((meal) => meal.items.filter((item) => item.groupId === FREE_GROUP_ID).map((item) => item.foodName)),
-    }
-  })
-  return { days }
+  return { days: historyDays(db, patient.id, plan?.published ?? null, today) }
+}
+
+export async function patientProgress(user: User, patientId: string, today: string) {
+  if (!isIsoDate(today)) throw new HttpError(400, "La fecha no es válida")
+  const db = await readDb()
+  const { patient, account, plan } = nutritionistPatient(db, user, patientId)
+  return {
+    patient: { id: patient.id, name: account.name, status: patient.status },
+    days: historyDays(db, patient.id, plan.published, today),
+  }
 }
 
 export async function acknowledgePlan(user: User) {
@@ -256,11 +224,12 @@ export async function deleteConsumption(user: User, id: string, today: string) {
   })
 }
 
-export async function overview(user: User): Promise<Overview> {
+export async function overview(user: User, today: string): Promise<Overview> {
+  if (!isIsoDate(today)) throw new HttpError(400, "La fecha no es válida")
   const db = await readDb()
   assertNutritionist(user)
   const patients = db.patients.filter((item) => item.nutritionistId === user.id)
-  const cards = patients.map((patient) => patientCard(db, patient))
+  const cards = patients.map((patient) => patientCard(db, patient, today))
   const plans = db.plans.filter((plan) => plan.nutritionistId === user.id && plan.publishedAt)
   const recent = [...plans]
     .sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""))
@@ -504,9 +473,68 @@ function toPublic(user: User, db: Database): PublicUser {
   }
 }
 
-function patientCard(db: Database, patient: Patient) {
+function historyDays(db: Database, patientId: string, plan: PlanContent | null, today: string): HistoryDay[] {
+  const dates = new Set(mealsOf(db, patientId).map((meal) => meal.date))
+  dates.add(today)
+  return [...dates].sort().map((date) => {
+    const view = buildDayView({
+      live: date === today,
+      plan,
+      items: itemsFor(db, patientId, date),
+    })
+    return {
+      date,
+      consumed: view.totals.consumed,
+      allowed: view.totals.allowed,
+      count: view.meals.reduce((sum, meal) => sum + meal.items.length, 0),
+      over: view.totals.overGroups.length > 0,
+      groups: (plan?.groups ?? view.groups.filter((group) => !group.archived)).map((group) => {
+        const logged = view.groups.find((item) => item.id === group.id)
+        return {
+          id: group.id,
+          name: group.name,
+          color: group.color,
+          consumed: logged?.consumed ?? 0,
+          limit: logged?.limit ?? ("dailyPortionLimit" in group ? group.dailyPortionLimit : group.limit),
+        }
+      }),
+      meals: view.meals.map((meal) => {
+        const portions = meal.items.filter((item) => item.groupId !== FREE_GROUP_ID)
+        const buckets = new Map<string, { id: string; name: string; color: string; consumed: number; limit: number }>()
+        for (const item of portions) {
+          const current = buckets.get(item.groupId)
+          if (current) current.consumed = roundPortions(current.consumed + item.portions)
+          else buckets.set(item.groupId, { id: item.groupId, name: item.groupName, color: item.groupColor, consumed: item.portions, limit: item.limit })
+        }
+        return {
+          mealType: meal.mealType,
+          portions: roundPortions(portions.reduce((sum, item) => sum + item.portions, 0)),
+          groups: [...buckets.values()],
+          foods: [...new Set(meal.items.map((item) => item.foodName))],
+        }
+      }),
+      free: view.meals.flatMap((meal) => meal.items.filter((item) => item.groupId === FREE_GROUP_ID).map((item) => item.foodName)),
+    }
+  })
+}
+
+function patientCard(db: Database, patient: Patient, today: string) {
   const account = db.users.find((item) => item.id === patient.userId)
   const plan = db.plans.find((item) => item.patientId === patient.id)
+  const days = historyDays(db, patient.id, plan?.published ?? null, today)
+  const map = new Map(days.map((day) => [day.date, day]))
+  const weekDates = Array.from({ length: 7 }, (_, index) => shiftDate(today, index - 6))
+  const week = weekDates.map((date) => {
+    const day = map.get(date)
+    return {
+      date,
+      consumed: day?.consumed ?? 0,
+      allowed: day?.allowed ?? 0,
+      count: day?.count ?? 0,
+      over: day?.over ?? false,
+    }
+  })
+  const loggedDates = days.filter((day) => day.count > 0 && day.date <= today).map((day) => day.date)
   return {
     id: patient.id,
     name: account?.name ?? "Paciente",
@@ -515,7 +543,31 @@ function patientCard(db: Database, patient: Patient) {
     hasPlan: Boolean(plan?.published),
     pending: plan ? isPending(plan.draft, plan.published) : false,
     version: plan?.version ?? 0,
+    tracking: {
+      lastLog: loggedDates.at(-1) ?? null,
+      streak: streakFrom(today, map),
+      weekLogged: week.filter((day) => day.count > 0).length,
+      weekInside: week.filter((day) => day.count > 0 && !day.over).length,
+      week,
+    },
   }
+}
+
+function shiftDate(iso: string, days: number) {
+  const [year, month, day] = iso.split("-").map(Number)
+  const date = new Date(year, month - 1, day)
+  date.setDate(date.getDate() + days)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+function streakFrom(today: string, map: Map<string, HistoryDay>) {
+  let cursor = (map.get(today)?.count ?? 0) > 0 ? today : shiftDate(today, -1)
+  let streak = 0
+  while ((map.get(cursor)?.count ?? 0) > 0) {
+    streak += 1
+    cursor = shiftDate(cursor, -1)
+  }
+  return streak
 }
 
 function patientName(db: Database, patientId: string) {

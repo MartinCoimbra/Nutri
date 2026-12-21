@@ -4,7 +4,8 @@ import { overview, requireUser } from "@/lib/services"
 export async function GET(req: Request) {
   try {
     const user = await requireUser(req)
-    return ok(await overview(user))
+    const today = new URL(req.url).searchParams.get("today") || ""
+    return ok(await overview(user, today))
   } catch (error) {
     return fail(error)
   }

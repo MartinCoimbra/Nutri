@@ -178,9 +178,14 @@ function Editor({ id }: { id: string }) {
 
   return (
     <div className="desk editor">
-      <Link className="linkish" href="/panel/pacientes">
-        ← Pacientes
-      </Link>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <Link className="linkish" href="/panel/pacientes">
+          ← Pacientes
+        </Link>
+        <Link className="linkish" href={`/panel/pacientes/${id}/seguimiento`}>
+          Ver seguimiento
+        </Link>
+      </div>
       <div className="hello">
         <p className="kicker">{patient.status === "ACTIVE" ? "Paciente activo" : "Paciente inactivo"}</p>
         <h1>{patient.name}</h1>
