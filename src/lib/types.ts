@@ -1,5 +1,7 @@
 export const MEAL_TYPES = ["BREAKFAST", "LUNCH", "SNACK", "DINNER", "OTHER"] as const
 
+export const FREE_GROUP_ID = "libre"
+
 export type MealType = (typeof MEAL_TYPES)[number]
 
 export type Role = "PATIENT" | "NUTRITIONIST"
@@ -192,12 +194,30 @@ export type PlanResponse = {
   plan: PlanContent | null
 }
 
+export type HistoryGroup = {
+  id: string
+  name: string
+  color: string
+  consumed: number
+  limit: number
+}
+
+export type HistoryMeal = {
+  mealType: MealType
+  portions: number
+  groups: HistoryGroup[]
+  foods: string[]
+}
+
 export type HistoryDay = {
   date: string
   consumed: number
   allowed: number
   count: number
   over: boolean
+  groups: HistoryGroup[]
+  meals: HistoryMeal[]
+  free: string[]
 }
 
 export type PatientCard = {

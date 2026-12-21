@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { buildDayView, combineItems } from "./day"
 import { portionsForQuantity, scaleQuantity, summarizeGroup } from "./portions"
-import type { DayItem, PlanContent } from "./types"
+import { FREE_GROUP_ID, type DayItem, type PlanContent } from "./types"
 
 test("una papa de 1 porción deja 1 disponible sobre un límite de 2", () => {
   const summary = summarizeGroup(2, [1])
@@ -65,6 +65,48 @@ test("en la misma comida, el mismo alimento se muestra sumado", () => {
   assert.deepEqual(sameMeal[0].ids, ["a", "b", "c"])
   const split = combineItems([apple("a", "BREAKFAST"), apple("b", "LUNCH")])
   assert.equal(split.length, 2)
+})
+
+test("el consumo libre no suma porciones ni crea un grupo", () => {
+  const plan: PlanContent = {
+    name: "Plan",
+    description: "",
+    indications: "",
+    freeFoods: [],
+    groups: [
+      {
+        id: "g1",
+        name: "Frutas",
+        description: "",
+        dailyPortionLimit: 3,
+        unit: "porción",
+        displayOrder: 0,
+        color: "#e07a5f",
+        equivalences: [],
+      },
+    ],
+  }
+  const free: DayItem = {
+    id: "f",
+    mealId: "m",
+    mealType: "BREAKFAST",
+    groupId: FREE_GROUP_ID,
+    groupName: "Consumo libre",
+    groupColor: "#7d8b74",
+    limit: 0,
+    unit: "vez",
+    foodName: "Mate",
+    quantity: 1,
+    quantityUnit: "vez",
+    portions: 0,
+    equivalenceId: "libre-1",
+    createdAt: "2026-12-16T12:00:00.000Z",
+  }
+  const view = buildDayView({ live: true, plan, items: [free] })
+  assert.equal(view.groups.length, 1)
+  assert.equal(view.groups[0].consumed, 0)
+  assert.equal(view.totals.consumed, 0)
+  assert.equal(view.meals[0].items[0].foodName, "Mate")
 })
 
 test("no inventa una equivalencia si la cantidad base es cero", () => {

@@ -6,7 +6,7 @@ import type { PlanResponse } from "@/lib/types";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useUser } from "./gate";
+import { rememberUser, useUser } from "./gate";
 import { Icon, Mark } from "./ui";
 
 const patientLinks = [
@@ -121,6 +121,7 @@ function Doubts() {
 }
 
 async function logout() {
+  rememberUser(null);
   await api("/api/auth/logout", { method: "POST" });
   window.location.href = "/";
 }

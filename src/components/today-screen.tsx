@@ -3,23 +3,16 @@
 import { api } from "@/lib/api-client";
 import { combineItems } from "@/lib/day";
 import { addDays, firstName, formatLong, formatNum, greeting, isoDate, isIsoDate, MEAL_LABEL } from "@/lib/format";
-import type { DayItem, DayResponse, GroupSummary, MealType } from "@/lib/types";
+import { FREE_GROUP_ID, type DayItem, type DayResponse, type GroupSummary, type MealType } from "@/lib/types";
+import type { LogSave } from "./log-sheet";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Gate } from "./gate";
 import { LogSheet } from "./log-sheet";
-import { PatientFrame } from "./shells";
 import { Bar, Empty, Toast } from "./ui";
 
 export function TodayScreen() {
   const params = useSearchParams();
-  return (
-    <Gate role="PATIENT">
-      <PatientFrame>
-        <TodayBody dateParam={params.get("date")} />
-      </PatientFrame>
-    </Gate>
-  );
+  return <TodayBody dateParam={params.get("date")} />;
 }
 
 function TodayBody({ dateParam }: { dateParam: string | null }) {
@@ -59,14 +52,14 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
     router.replace(next === today ? "/hoy" : `/hoy?date=${next}`);
   }
 
-  async function save(input: { mealType: MealType; equivalenceId: string; quantity: number }) {
+  async function save(input: LogSave) {
     if (!log) return;
     setPending(true);
     try {
       const next = log.editing
         ? await api<DayResponse>(`/api/patient/consumption/${log.editing.id}`, {
             method: "PATCH",
-            body: JSON.stringify({ ...input, today }),
+            body: JSON.stringify({ mealType: input.mealType, quantity: input.quantity, today }),
           })
         : await api<DayResponse>("/api/patient/consumption", {
             method: "POST",
@@ -215,10 +208,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
                 key={group.id}
                 group={group}
                 onAdd={() => setLog({ groupId: group.id })}
-                onSee={() => {
-                  setFocusGroup(group.id);
-                  document.getElementById("comiste")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
+                onSee={() => setFocusGroup(group.id)}
               />
             ))}
           </div>
@@ -247,7 +237,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
                     </span>
                   </div>
                   <div className="food-actions">
-                    <b>{formatNum(item.portions)}</b>
+                    <b>{item.groupId === FREE_GROUP_ID ? "libre" : formatNum(item.portions)}</b>
                     <button className="text-btn" type="button" onClick={() => setLog({ editing: item, equivalenceId: item.equivalenceId, groupId: item.groupId })}>
                       Editar
                     </button>
@@ -266,6 +256,22 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
         </button>
       )}
       <Toast text={toast} />
+      {focusGroup && (
+        <GroupEaten
+          name={day.groups.find((group) => group.id === focusGroup)?.name || "Este grupo"}
+          meals={shownMeals}
+          onClose={() => setFocusGroup(null)}
+          onEdit={(item) => {
+            setFocusGroup(null);
+            setLog({ editing: item, equivalenceId: item.equivalenceId, groupId: item.groupId });
+          }}
+          onAdd={() => {
+            const id = focusGroup;
+            setFocusGroup(null);
+            setLog({ groupId: id });
+          }}
+        />
+      )}
       {log && day.catalog && (
         <LogSheet
           catalog={day.catalog}
@@ -279,6 +285,67 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
           onSave={save}
         />
       )}
+    </>
+  );
+}
+
+function GroupEaten({
+  name,
+  meals,
+  onClose,
+  onEdit,
+  onAdd,
+}: {
+  name: string;
+  meals: { mealType: MealType; items: Array<DayItem & { ids: string[] }> }[];
+  onClose: () => void;
+  onEdit: (item: DayItem & { ids: string[] }) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <>
+      <button className="scrim" aria-label="Cerrar" onClick={onClose} type="button" />
+      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="eaten-title">
+        <div className="handle" />
+        <header className="sheet-head">
+          <div>
+            <p className="kicker">Lo que comiste</p>
+            <h2 id="eaten-title">{name}</h2>
+          </div>
+          <button className="icon-btn" onClick={onClose} type="button" aria-label="Cerrar">
+            ×
+          </button>
+        </header>
+        <div className="sheet-body">
+          {meals.length === 0 && <p className="hint">Todavía no registraste este grupo.</p>}
+          {meals.map((meal) => (
+            <div className="meal" key={meal.mealType}>
+              <h3>{MEAL_LABEL[meal.mealType]}</h3>
+              {meal.items.map((item) => (
+                <article className="food" key={item.ids.join("-")}>
+                  <div>
+                    <b>{item.foodName}</b>
+                    <span style={{ display: "block" }}>
+                      {formatNum(item.quantity)} {item.quantityUnit}
+                    </span>
+                  </div>
+                  <div className="food-actions">
+                    <b>{formatNum(item.portions)}</b>
+                    <button className="text-btn" type="button" onClick={() => onEdit(item)}>
+                      Editar
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="sheet-actions">
+          <button className="btn btn-primary btn-block" type="button" onClick={onAdd}>
+            Registrar en este grupo
+          </button>
+        </div>
+      </section>
     </>
   );
 }

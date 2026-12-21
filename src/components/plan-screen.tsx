@@ -5,18 +5,10 @@ import { formatNum, formatShort } from "@/lib/format";
 import type { PlanResponse } from "@/lib/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Gate } from "./gate";
-import { PatientFrame } from "./shells";
 import { Empty } from "./ui";
 
 export function PlanScreen() {
-  return (
-    <Gate role="PATIENT">
-      <PatientFrame>
-        <PlanBody />
-      </PatientFrame>
-    </Gate>
-  );
+  return <PlanBody />;
 }
 
 function PlanBody() {

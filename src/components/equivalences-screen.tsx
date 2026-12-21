@@ -2,23 +2,15 @@
 
 import { api } from "@/lib/api-client";
 import { formatNum, isoDate, suggestedMeal } from "@/lib/format";
-import type { DayResponse, MealType, PlanResponse } from "@/lib/types";
+import type { DayResponse, PlanResponse } from "@/lib/types";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Gate } from "./gate";
-import { LogSheet } from "./log-sheet";
-import { PatientFrame } from "./shells";
+import { LogSheet, type LogSave } from "./log-sheet";
 import { Empty, Toast } from "./ui";
 
 export function EquivalencesScreen() {
   const params = useSearchParams();
-  return (
-    <Gate role="PATIENT">
-      <PatientFrame>
-        <Body groupId={params.get("grupo")} />
-      </PatientFrame>
-    </Gate>
-  );
+  return <Body groupId={params.get("grupo")} />;
 }
 
 function Body({ groupId }: { groupId: string | null }) {
@@ -47,7 +39,7 @@ function Body({ groupId }: { groupId: string | null }) {
   const active = group === "todos" ? groups : groups.filter((item) => item.id === group);
   const q = query.trim().toLowerCase();
 
-  async function save(input: { mealType: MealType; equivalenceId: string; quantity: number }) {
+  async function save(input: LogSave) {
     setPending(true);
     try {
       await api<DayResponse>("/api/patient/consumption", {

@@ -1,11 +1,12 @@
 import { mealIndex } from "./format"
 import { roundPortions, summarizeGroup } from "./portions"
-import type { DayItem, DayTotals, GroupSummary, MealType, PlanContent } from "./types"
+import { FREE_GROUP_ID, type DayItem, type DayTotals, type GroupSummary, type MealType, type PlanContent } from "./types"
 
 // El día de hoy mide con el límite vigente.
 // Los días anteriores conservan el límite que estaba guardado al registrar.
 export function buildDayView(input: { live: boolean; plan: PlanContent | null; items: DayItem[] }) {
-  const groups = input.live && input.plan ? liveGroups(input.plan, input.items) : cluster(input.items, false)
+  const portionItems = input.items.filter((item) => item.groupId !== FREE_GROUP_ID)
+  const groups = input.live && input.plan ? liveGroups(input.plan, portionItems) : cluster(portionItems, false)
   const meals = groupMeals(input.items)
   return { groups, meals, totals: dayTotals(groups) }
 }

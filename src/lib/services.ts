@@ -23,7 +23,7 @@ import type {
   PublicUser,
   User,
 } from "./types"
-import { MEAL_TYPES } from "./types"
+import { FREE_GROUP_ID, MEAL_TYPES } from "./types"
 import { emptyPlan, isPending, normalizePlan } from "./validate"
 
 const DUMMY_HASH = hashPassword("nutritrack-dummy-password")
@@ -96,6 +96,32 @@ export async function getHistory(user: User, today: string) {
       allowed: view.totals.allowed,
       count: view.meals.reduce((sum, meal) => sum + meal.items.length, 0),
       over: view.totals.overGroups.length > 0,
+      groups: (plan?.published?.groups ?? view.groups.filter((group) => !group.archived)).map((group) => {
+        const logged = view.groups.find((item) => item.id === group.id)
+        return {
+          id: group.id,
+          name: group.name,
+          color: group.color,
+          consumed: logged?.consumed ?? 0,
+          limit: logged?.limit ?? ("dailyPortionLimit" in group ? group.dailyPortionLimit : group.limit),
+        }
+      }),
+      meals: view.meals.map((meal) => {
+        const portions = meal.items.filter((item) => item.groupId !== FREE_GROUP_ID)
+        const buckets = new Map<string, { id: string; name: string; color: string; consumed: number; limit: number }>()
+        for (const item of portions) {
+          const current = buckets.get(item.groupId)
+          if (current) current.consumed = roundPortions(current.consumed + item.portions)
+          else buckets.set(item.groupId, { id: item.groupId, name: item.groupName, color: item.groupColor, consumed: item.portions, limit: item.limit })
+        }
+        return {
+          mealType: meal.mealType,
+          portions: roundPortions(portions.reduce((sum, item) => sum + item.portions, 0)),
+          groups: [...buckets.values()],
+          foods: [...new Set(meal.items.map((item) => item.foodName))],
+        }
+      }),
+      free: view.meals.flatMap((meal) => meal.items.filter((item) => item.groupId === FREE_GROUP_ID).map((item) => item.foodName)),
     }
   })
   return { days }
@@ -146,6 +172,42 @@ export async function addConsumption(
   })
 }
 
+export async function addFreeConsumption(
+  user: User,
+  input: { date: string; today: string; mealType: string; freeFoodId: string; quantity: number },
+) {
+  if (!isIsoDate(input.date) || !isIsoDate(input.today)) throw new HttpError(400, "La fecha no es válida")
+  const mealType = asMeal(input.mealType)
+  const quantity = asQuantity(input.quantity)
+  return updateDb((db) => {
+    const { patient, plan } = patientContext(db, user)
+    if (!plan?.published) throw new HttpError(400, "Todavía no hay un plan publicado")
+    const food = plan.published.freeFoods.find((item) => item.id === input.freeFoodId)
+    if (!food) throw new HttpError(404, "Ese alimento libre no está en el plan vigente")
+    const meal = ensureMeal(db, patient.id, input.date, mealType)
+    const now = new Date().toISOString()
+    db.consumptions.push({
+      id: randomUUID(),
+      mealId: meal.id,
+      foodEquivalenceId: food.id,
+      foodNameSnapshot: food.name,
+      quantityConsumed: quantity,
+      quantityUnitSnapshot: "vez",
+      portionsConsumed: 0,
+      planVersion: plan.version,
+      groupId: FREE_GROUP_ID,
+      groupNameSnapshot: "Consumo libre",
+      groupColorSnapshot: "#7d8b74",
+      dailyLimitSnapshot: 0,
+      groupUnitSnapshot: "vez",
+      notes: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+    return dayFor(db, user, input.date, input.today)
+  })
+}
+
 export async function updateConsumption(user: User, id: string, quantityInput: number, today: string, mealTypeInput: string) {
   if (!isIsoDate(today)) throw new HttpError(400, "La fecha no es válida")
   const quantity = asQuantity(quantityInput)
@@ -166,9 +228,11 @@ export async function updateConsumption(user: User, id: string, quantityInput: n
     const previousQuantity = current.quantityConsumed
     const previousPortions = current.portionsConsumed
     current.quantityConsumed = quantity
-    current.portionsConsumed = match
-      ? portionsForQuantity(match.equivalence, quantity)
-      : scaledPortions(previousQuantity, previousPortions, quantity)
+    current.portionsConsumed = current.groupId === FREE_GROUP_ID
+      ? 0
+      : match
+        ? portionsForQuantity(match.equivalence, quantity)
+        : scaledPortions(previousQuantity, previousPortions, quantity)
     current.updatedAt = new Date().toISOString()
     if (match) {
       current.foodNameSnapshot = match.equivalence.foodName
