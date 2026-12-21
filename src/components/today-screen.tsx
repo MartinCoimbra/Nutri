@@ -5,6 +5,7 @@ import { combineItems } from "@/lib/day";
 import { addDays, firstName, formatLong, formatNum, greeting, isoDate, isIsoDate, MEAL_LABEL } from "@/lib/format";
 import { FREE_GROUP_ID, type DayItem, type DayResponse, type GroupSummary, type MealType } from "@/lib/types";
 import type { LogSave } from "./log-sheet";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogSheet } from "./log-sheet";
@@ -147,6 +148,11 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
               <button className="btn btn-primary desk-add" type="button" onClick={() => setLog({})}>
                 Registrar comida
               </button>
+            )}
+            {day.catalog && day.catalog.freeFoods.length > 0 && (
+              <Link className="btn btn-ghost" href="/libre">
+                Consumo libre
+              </Link>
             )}
           </div>
         </div>

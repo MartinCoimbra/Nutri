@@ -2,21 +2,14 @@
 
 import { useEffect, useState } from "react";
 
-export function Leaf({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 4c2.8 4.6 8 7 8 13a8 8 0 1 1-16 0c0-6 5.2-8.4 8-13z" fill="currentColor" />
-      <path d="M16 13.5V24" stroke="#f6f3ea" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
+export function Mark({ size = 44 }: { size?: number }) {
+  const width = Math.round(size * (541 / 243));
+  return <img className="mark" src="/logo-mark.png" alt="" width={width} height={size} style={{ width, height: size }} />;
 }
 
-export function Mark({ size = 44 }: { size?: number }) {
-  return (
-    <span className="mark" style={{ width: size, height: size }}>
-      <Leaf size={size * 0.62} />
-    </span>
-  );
+export function Logo({ width = 220 }: { width?: number }) {
+  const height = Math.round(width * (361 / 557));
+  return <img className="logo" src="/logo.png" alt="Modo Nutri" width={width} height={height} style={{ width, height }} />;
 }
 
 export function Icon({ name }: { name: "sun" | "plan" | "search" | "cal" | "home" | "people" }) {
@@ -37,10 +30,7 @@ export function Icon({ name }: { name: "sun" | "plan" | "search" | "cal" | "home
 export function Splash() {
   return (
     <div className="splash">
-      <div>
-        <Mark />
-        <p style={{ marginTop: 14, textAlign: "center" }}>NutriTrack</p>
-      </div>
+      <Logo width={240} />
     </div>
   );
 }
@@ -48,7 +38,7 @@ export function Splash() {
 export function Empty({ title, text }: { title: string; text: string }) {
   return (
     <div className="empty card">
-      <Mark size={56} />
+      <Logo width={180} />
       <h2>{title}</h2>
       <p>{text}</p>
     </div>

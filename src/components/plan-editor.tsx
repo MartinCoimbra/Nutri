@@ -244,6 +244,7 @@ function Editor({ id }: { id: string }) {
               <b>
                 Se leyeron {incoming.stats.groups} grupos, {incoming.stats.foods} alimentos y {incoming.stats.freeFoods} de consumo libre
               </b>
+              <p>{incoming.plan.groups.map((group) => group.name).join(" · ")}</p>
               <p>Esto reemplaza el borrador de esta pantalla. Lo que ya está publicado sigue igual.</p>
             </div>
             <button className="btn btn-primary" type="button" onClick={() => applyImport(incoming)}>

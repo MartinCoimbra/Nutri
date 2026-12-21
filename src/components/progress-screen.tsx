@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { addDays, formatNum, formatShort, isoDate, MEAL_LABEL, weekdayShort } from "@/lib/format";
+import { addDays, formatLong, formatNum, formatShort, isoDate, MEAL_LABEL, weekdayShort } from "@/lib/format";
 import type { HistoryDay, Overview, PatientProgress } from "@/lib/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -212,17 +212,24 @@ function DayDetail({ day }: { day: HistoryDay | undefined }) {
 }
 
 export function ClinicCharts({ patients, today }: { patients: Overview["patients"]; today: string }) {
+  const [focusDate, setFocusDate] = useState(today);
   const dates = Array.from({ length: 14 }, (_, index) => addDays(today, index - 13));
   const total = patients.length;
   const days = dates.map((date) => {
     const logged = patients.filter((patient) => (patient.tracking.recent.find((day) => day.date === date)?.count ?? 0) > 0);
+    const inside = logged.filter((patient) => !patient.tracking.recent.find((day) => day.date === date)?.over);
+    const over = logged.filter((patient) => patient.tracking.recent.find((day) => day.date === date)?.over);
     return {
       date,
       logged: logged.length,
-      inside: logged.filter((patient) => !patient.tracking.recent.find((day) => day.date === date)?.over).length,
-      over: logged.filter((patient) => patient.tracking.recent.find((day) => day.date === date)?.over).length,
+      inside: inside.length,
+      over: over.length,
+      insideNames: inside.map((patient) => patient.name),
+      overNames: over.map((patient) => patient.name),
+      missingNames: patients.filter((patient) => !logged.includes(patient)).map((patient) => patient.name),
     };
   });
+  const focus = days.find((day) => day.date === focusDate) ?? days.at(-1)!;
   const loggedToday = days.at(-1)?.logged ?? 0;
   const loggedWeek = patients.filter((patient) => patient.tracking.weekLogged > 0).length;
   const ranked = [...patients].sort((a, b) => b.tracking.recent.filter((day) => day.count > 0).length - a.tracking.recent.filter((day) => day.count > 0).length);
@@ -261,22 +268,58 @@ export function ClinicCharts({ patients, today }: { patients: Overview["patients
       </section>
       <section className="card" style={{ padding: 16 }}>
         <p className="kicker">Dentro del plan y por encima</p>
-        <p className="hint">De quienes registraron ese día.</p>
-        <div className="clinic-chart clinic-split" aria-label="Pacientes dentro del plan o por encima">
-          {days.map((day) => {
-            const base = Math.max(day.logged, 1);
-            return (
-              <div key={day.date}>
-                <div className="split-bar">
-                  <i className="in" style={{ height: day.logged ? `${(day.inside / base) * 100}%` : "0%" }} />
-                  <i className="out" style={{ height: day.logged ? `${(day.over / base) * 100}%` : "0%" }} />
-                </div>
-                <span>{day.date.slice(-2).replace(/^0/, "")}</span>
-              </div>
-            );
-          })}
+        <p className="hint">Cada día muestra cuántos quedaron dentro del plan y cuántos tuvieron algún grupo por encima. Tocá un día o pasá el mouse para ver quiénes.</p>
+        <div className="plan-tip" role="status">
+          <b>{formatLong(focus.date)}</b>
+          {focus.logged === 0 ? (
+            <p>Nadie registró comidas ese día.</p>
+          ) : (
+            <p>
+              {focus.logged} {focus.logged === 1 ? "paciente registró" : "pacientes registraron"}
+              {` · ${focus.inside} dentro del plan · ${focus.over} por encima`}
+            </p>
+          )}
+          {focus.insideNames.length > 0 && <p>Dentro del plan: {focus.insideNames.join(", ")}</p>}
+          {focus.overNames.length > 0 && <p>Por encima: {focus.overNames.join(", ")}</p>}
+          {focus.missingNames.length > 0 && <p>Sin registro: {focus.missingNames.join(", ")}</p>}
         </div>
-        <p className="hint" style={{ marginTop: 8 }}>Verde: dentro del plan. Coral: algún grupo por encima.</p>
+        <div className="plan-days" aria-label="Pacientes dentro del plan o por encima, día por día">
+          {days.map((day) => (
+            <button
+              key={day.date}
+              type="button"
+              className={day.date === focus.date ? "on" : ""}
+              onMouseEnter={() => setFocusDate(day.date)}
+              onFocus={() => setFocusDate(day.date)}
+              onClick={() => setFocusDate(day.date)}
+            >
+              <span>
+                {weekdayShort(day.date)} {day.date.slice(-2).replace(/^0/, "")}
+              </span>
+              {day.logged === 0 ? (
+                <em>Sin registro</em>
+              ) : (
+                <>
+                  {day.inside > 0 && <b className="in">{day.inside} dentro</b>}
+                  {day.over > 0 && <b className="out">{day.over} por encima</b>}
+                </>
+              )}
+              <span className="plan-pop" role="tooltip">
+                <strong>{formatLong(day.date)}</strong>
+                {day.logged === 0 ? (
+                  <small>Nadie registró comidas.</small>
+                ) : (
+                  <small>
+                    {day.inside} dentro del plan · {day.over} por encima
+                  </small>
+                )}
+                {day.insideNames.length > 0 && <small>Dentro: {day.insideNames.join(", ")}</small>}
+                {day.overNames.length > 0 && <small>Por encima: {day.overNames.join(", ")}</small>}
+                {day.missingNames.length > 0 && <small>Sin registro: {day.missingNames.join(", ")}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
       </section>
       <section className="card" style={{ padding: 16 }}>
         <p className="kicker">Días con registro en 14 días</p>

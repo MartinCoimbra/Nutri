@@ -114,6 +114,7 @@ test("lee el plan de ejemplo en PDF", async () => {
   assert.equal(result.plan.freeFoods.some((item) => /dulce de leche/i.test(item.name)), false)
   assert.match(result.plan.indications, /No aconsejados/)
   assert.match(result.plan.indications, /Desayuno|desayuno/)
+  assert.equal(result.warnings.some((warning) => /encabezado de grupo/i.test(warning)), false)
 })
 
 function line(page: number, y: number, ...parts: string[]): PdfLine {

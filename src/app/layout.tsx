@@ -13,16 +13,23 @@ const sans = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "NutriTrack",
+  title: "Modo Nutri",
   description: "Seguimiento diario de tu plan nutricional",
-  applicationName: "NutriTrack",
-  appleWebApp: { capable: true, title: "NutriTrack", statusBarStyle: "default" },
+  applicationName: "Modo Nutri",
+  appleWebApp: { capable: true, title: "Modo Nutri", statusBarStyle: "default" },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1e4d3a",
+  themeColor: "#000000",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

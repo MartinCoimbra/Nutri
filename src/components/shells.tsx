@@ -23,7 +23,7 @@ export function PatientFrame({ children }: { children: React.ReactNode }) {
       <aside className="rail">
         <div className="rail-brand brand-row">
           <Mark size={40} />
-          <span>NutriTrack</span>
+          <span>Modo Nutri</span>
         </div>
         <nav className="dock" aria-label="Secciones">
           {patientLinks.map((link) => (
@@ -42,7 +42,7 @@ export function PatientFrame({ children }: { children: React.ReactNode }) {
         <header className="topbar">
           <div className="brand-row">
             <Mark size={36} />
-            <span>NutriTrack</span>
+            <span>Modo Nutri</span>
           </div>
           <button className="text-btn" onClick={() => logout()} type="button">
             Salir
@@ -63,7 +63,7 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
       <aside className="side">
         <div className="brand-row">
           <Mark size={40} />
-          <span>NutriTrack</span>
+          <span>Modo Nutri</span>
         </div>
         <div>
           <p className="kicker">Panel</p>
@@ -86,7 +86,7 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
         <header className="mobile-top">
           <div className="brand-row">
             <Mark size={36} />
-            <span>NutriTrack</span>
+            <span>Modo Nutri</span>
           </div>
           <button className="text-btn" onClick={() => logout()} type="button">
             Salir

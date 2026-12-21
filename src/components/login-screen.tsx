@@ -3,7 +3,7 @@
 import { api } from "@/lib/api-client";
 import type { PublicUser } from "@/lib/types";
 import { useEffect, useState } from "react";
-import { Mark, Splash } from "./ui";
+import { Logo, Splash } from "./ui";
 
 export function LoginScreen() {
   const [ready, setReady] = useState(false);
@@ -41,8 +41,7 @@ export function LoginScreen() {
     <main className="login">
       <section className="login-hero">
         <div className="brand-row" style={{ marginBottom: 22 }}>
-          <Mark />
-          <span>NutriTrack</span>
+          <Logo width={210} />
         </div>
         <p className="kicker">Seguimiento nutricional</p>
         <h1>

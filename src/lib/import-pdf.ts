@@ -172,6 +172,14 @@ export function interpretLines(lines: PdfLine[], fallbackName: string): ImportRe
     throw new HttpError(400, "No encontramos grupos en ese PDF. Si el archivo es una foto o un menú armado como imagen, usá el Excel de ejemplo.")
   }
 
+  for (const line of ordered) {
+    const text = joinLine(line)
+    if (!text || matchGroup(text)) continue
+    if (/^grupo de /i.test(text) || /^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s,]{2,50}:\s*se indica/i.test(text)) {
+      warnings.push(`Había un encabezado de grupo que no se pudo leer: ${text}`)
+    }
+  }
+
   const shared = groups.some((group) => {
     const counts = new Map<string, number>()
     for (const food of group.equivalences) {
