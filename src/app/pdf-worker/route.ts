@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises"
-import { createRequire } from "node:module"
+import path from "node:path"
 
 export async function GET() {
-  const require = createRequire(`${process.cwd()}/package.json`)
-  const path = require.resolve("pdfjs-dist/build/pdf.worker.min.mjs")
-  const body = await readFile(path)
+  const file = path.join(process.cwd(), "node_modules/pdfjs-dist/build/pdf.worker.min.mjs")
+  const body = await readFile(file)
   return new Response(body, {
     headers: {
       "Content-Type": "text/javascript; charset=utf-8",
