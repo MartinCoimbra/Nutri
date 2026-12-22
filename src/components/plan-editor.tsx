@@ -73,6 +73,7 @@ function Editor({ id }: { id: string }) {
   const needle = finder.trim().toLowerCase();
 
   function addGroup(label: string) {
+    if (!draft) return;
     const trimmed = label.trim();
     if (!trimmed) return;
     const existing = draft.groups.find((group) => foldName(group.name) === foldName(trimmed));
