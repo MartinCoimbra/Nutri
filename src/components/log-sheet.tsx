@@ -97,7 +97,17 @@ export function LogSheet({
     };
   }, [onClose]);
 
-  const foods = (selectedGroup?.equivalences ?? []).filter((item) => item.foodName.toLowerCase().includes(query.trim().toLowerCase()));
+  const q = query.trim().toLowerCase();
+  const foods = (selectedGroup?.equivalences ?? []).filter((item) => item.foodName.toLowerCase().includes(q));
+  const groupHits = catalog.groups.filter((item) => !q || item.name.toLowerCase().includes(q));
+  const foodHits = q
+    ? catalog.groups.flatMap((item) =>
+        item.equivalences
+          .filter((food) => food.foodName.toLowerCase().includes(q))
+          .map((food) => ({ food, group: item })),
+      )
+    : [];
+  const freeHits = q ? catalog.freeFoods.filter((item) => `${item.name} ${item.description}`.toLowerCase().includes(q)) : [];
 
   async function confirm() {
     if (isFree) {
@@ -168,7 +178,51 @@ export function LogSheet({
         <div className="sheet-body">
           {step === "group" && (
             <div className="step" key="group">
-              {catalog.groups.map((item) => (
+              <div className="search">
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar alimento o grupo" aria-label="Buscar alimento o grupo" autoFocus />
+              </div>
+              {foodHits.map(({ food, group: item }) => (
+                <button
+                  key={food.id}
+                  className="choice"
+                  type="button"
+                  onClick={() => {
+                    setGroup(item.id);
+                    setFoodId(food.id);
+                    setFreeId("");
+                    setChosen(1);
+                    setCustom("");
+                    setStep("amount");
+                  }}
+                >
+                  <span>
+                    <b>{food.foodName}</b>
+                    <small style={{ display: "block" }}>{item.name}</small>
+                  </span>
+                  <small>
+                    {formatNum(food.quantity)} {food.unit}
+                  </small>
+                </button>
+              ))}
+              {freeHits.map((item) => (
+                <button
+                  key={item.id}
+                  className="choice"
+                  type="button"
+                  onClick={() => {
+                    setGroup("");
+                    setFreeId(item.id);
+                    setCustom("1");
+                    setStep("amount");
+                  }}
+                >
+                  <span>
+                    <b>{item.name}</b>
+                    <small style={{ display: "block" }}>Consumo libre</small>
+                  </span>
+                </button>
+              ))}
+              {groupHits.map((item) => (
                 <button
                   key={item.id}
                   className="choice"
@@ -176,6 +230,7 @@ export function LogSheet({
                   onClick={() => {
                     setGroup(item.id);
                     setFreeId("");
+                    if (q && !item.equivalences.some((food) => food.foodName.toLowerCase().includes(q))) setQuery("");
                     setStep("food");
                   }}
                 >
@@ -186,7 +241,8 @@ export function LogSheet({
                   <small>{formatNum(item.dailyPortionLimit)} por día</small>
                 </button>
               ))}
-              {catalog.freeFoods.length > 0 && (
+              {q && foodHits.length === 0 && freeHits.length === 0 && groupHits.length === 0 && <p className="hint">Nada coincide con esa búsqueda.</p>}
+              {catalog.freeFoods.length > 0 && (!q || "consumo libre".includes(q)) && (
                 <button
                   className="choice"
                   type="button"

@@ -3,10 +3,9 @@ import { finishImport, type DraftFree, type DraftGroup } from "./import-build"
 import type { ImportResult } from "./import-types"
 import { parsePortion } from "./portion-text"
 import { HttpError } from "./errors"
+import { clusterLines, glyphsFromItems, type PdfLine } from "./pdf-lines"
 
-type Glyph = { page: number; x: number; y: number; w: number; text: string }
-type LinePart = { x: number; text: string }
-export type PdfLine = { page: number; y: number; parts: LinePart[] }
+export type { PdfLine }
 
 type OpenGroup = {
   name: string
@@ -325,43 +324,11 @@ function fold(value: string) {
 async function readLines(data: Uint8Array) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs")
   const doc = await pdfjs.getDocument({ data, disableWorker: true, isEvalSupported: false, useSystemFonts: true } as Parameters<typeof pdfjs.getDocument>[0]).promise
-  const glyphs: Glyph[] = []
+  const glyphs = []
   for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
     const page = await doc.getPage(pageNumber)
     const content = await page.getTextContent()
-    for (const item of content.items) {
-      if (!item || typeof item !== "object" || !("str" in item)) continue
-      const text = String(item.str).replace(/\s+/g, " ").trim()
-      if (!text) continue
-      const transform = "transform" in item && Array.isArray(item.transform) ? item.transform : [1, 0, 0, 1, 0, 0]
-      const width = "width" in item && typeof item.width === "number" ? item.width : text.length * 4
-      glyphs.push({ page: pageNumber, x: Number(transform[4]) || 0, y: Number(transform[5]) || 0, w: width, text })
-    }
+    glyphs.push(...glyphsFromItems(pageNumber, content.items))
   }
   return clusterLines(glyphs)
-}
-
-function clusterLines(glyphs: Glyph[]): PdfLine[] {
-  const sorted = [...glyphs].sort((a, b) => a.page - b.page || b.y - a.y || a.x - b.x)
-  const lines: { page: number; y: number; glyphs: Glyph[] }[] = []
-  for (const glyph of sorted) {
-    const last = lines[lines.length - 1]
-    if (last && last.page === glyph.page && Math.abs(last.y - glyph.y) <= 3) last.glyphs.push(glyph)
-    else lines.push({ page: glyph.page, y: glyph.y, glyphs: [glyph] })
-  }
-  return lines.map((line) => ({ page: line.page, y: line.y, parts: mergeParts(line.glyphs) }))
-}
-
-function mergeParts(glyphs: Glyph[]) {
-  const parts: { x: number; end: number; text: string }[] = []
-  for (const glyph of [...glyphs].sort((a, b) => a.x - b.x)) {
-    const last = parts[parts.length - 1]
-    if (!last || glyph.x - last.end > 28) parts.push({ x: glyph.x, end: glyph.x + glyph.w, text: glyph.text })
-    else {
-      const gap = glyph.x - last.end
-      last.text += `${gap > 1.5 ? " " : ""}${glyph.text}`
-      last.end = Math.max(last.end, glyph.x + glyph.w)
-    }
-  }
-  return parts.map((part) => ({ x: part.x, text: part.text.replace(/\s+/g, " ").trim() }))
 }

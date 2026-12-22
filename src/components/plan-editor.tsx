@@ -3,6 +3,7 @@
 import { api } from "@/lib/api-client";
 import { formatShort } from "@/lib/format";
 import type { ImportResult } from "@/lib/import-types";
+import { readPdfInBrowser } from "@/lib/pdf-browser";
 import type { Equivalence, FoodGroup, PatientDetail, PlanContent } from "@/lib/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -11,6 +12,11 @@ import { PanelFrame } from "./shells";
 import { Toast } from "./ui";
 
 const COLORS = ["#e0a23a", "#3d8b5f", "#e07a5f", "#6aa6d8", "#c46b6b", "#c6a15a", "#7d6bb5", "#d47a9a"];
+const USUAL_GROUPS = ["Lácteos", "Quesos", "Carnes", "Cereales, tubérculos y leguminosas", "Vegetales", "Frutas", "Frutos secos", "Panificados", "Aceites", "Huevos"];
+
+function foldName(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
 
 export function PlanEditor({ id }: { id: string }) {
   return (
@@ -34,6 +40,11 @@ function Editor({ id }: { id: string }) {
   const [summary, setSummary] = useState("");
   const [incoming, setIncoming] = useState<ImportResult | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [finder, setFinder] = useState("");
+  const [openId, setOpenId] = useState("");
+  const [freeOpen, setFreeOpen] = useState(false);
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [customGroup, setCustomGroup] = useState("");
 
   useEffect(() => {
     api<PatientDetail>(`/api/nutritionist/patients/${id}`)
@@ -52,11 +63,44 @@ function Editor({ id }: { id: string }) {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  if (error) return <p className="error">{error}</p>;
-  if (!detail || !draft) return <div className="skel" />;
+  if (!detail || !draft) {
+    if (error) return <p className="error">{error}</p>;
+    return <div className="skel" />;
+  }
 
   const dirty = JSON.stringify(draft) !== saved;
   const patient = detail.patient;
+  const needle = finder.trim().toLowerCase();
+
+  function addGroup(label: string) {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    const existing = draft.groups.find((group) => foldName(group.name) === foldName(trimmed));
+    if (existing) {
+      setOpenId(existing.id);
+    } else {
+      const groupId = crypto.randomUUID();
+      setDraft({
+        ...draft,
+        groups: [
+          ...draft.groups,
+          {
+            id: groupId,
+            name: trimmed,
+            description: "",
+            dailyPortionLimit: 1,
+            unit: "porción",
+            displayOrder: draft.groups.length,
+            color: COLORS[draft.groups.length % COLORS.length],
+            equivalences: [],
+          },
+        ],
+      });
+      setOpenId(groupId);
+    }
+    setAddingGroup(false);
+    setCustomGroup("");
+  }
 
   function updateGroup(groupId: string, patch: Partial<FoodGroup>) {
     setDraft((current) => current && { ...current, groups: current.groups.map((group) => (group.id === groupId ? { ...group, ...patch } : group)) });
@@ -116,10 +160,22 @@ function Editor({ id }: { id: string }) {
     setPending(true);
     setError("");
     try {
-      const body = new FormData();
-      body.append("file", file);
-      body.append("patientName", patient.name);
-      const result = await api<ImportResult>("/api/nutritionist/import", { method: "POST", body });
+      const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+      if (isPdf && file.size > 12_000_000) throw new Error("El PDF pesa más de 12 MB.");
+      const result = isPdf
+        ? await api<ImportResult>("/api/nutritionist/import", {
+            method: "POST",
+            body: JSON.stringify({ lines: await readPdfInBrowser(await file.arrayBuffer()), patientName: patient.name }),
+          })
+        : await api<ImportResult>("/api/nutritionist/import", {
+            method: "POST",
+            body: (() => {
+              const body = new FormData();
+              body.append("file", file);
+              body.append("patientName", patient.name);
+              return body;
+            })(),
+          });
       const empty = draft.groups.length === 0 && draft.freeFoods.length === 0 && !draft.indications.trim();
       if (empty) applyImport(result);
       else setIncoming(result);
@@ -238,6 +294,7 @@ function Editor({ id }: { id: string }) {
             />
           </label>
         </div>
+        {error && <p className="error">{error}</p>}
         {incoming && (
           <div className="banner">
             <div>
@@ -289,101 +346,174 @@ function Editor({ id }: { id: string }) {
         {dirty && <p className="hint">Hay cambios sin guardar en este borrador.</p>}
       </section>
 
-      <div className="group-grid">
-      {draft.groups.map((group) => (
-        <article className="card group-edit" key={group.id}>
-          <div className="ghead">
-            <h2 style={{ fontSize: 28 }}>Grupo</h2>
-            <button className="text-btn" type="button" onClick={() => setDraft({ ...draft, groups: draft.groups.filter((item) => item.id !== group.id) })}>
-              Quitar
+      <div className="finder">
+        <input value={finder} onChange={(event) => setFinder(event.target.value)} placeholder="Buscar grupo o alimento" aria-label="Buscar en el borrador" />
+      </div>
+      <p className="hint">Tocá un grupo para ver y editar sus alimentos. El resto queda cerrado.</p>
+      <div className="group-nav">
+      {needle && draft.groups.every((group) => !group.name.toLowerCase().includes(needle) && group.equivalences.every((food) => !food.foodName.toLowerCase().includes(needle))) && (
+        <p className="hint">No hay grupos ni alimentos con ese nombre.</p>
+      )}
+      {draft.groups.map((group) => {
+        const nameHit = !needle || group.name.toLowerCase().includes(needle);
+        const foods = nameHit ? group.equivalences : group.equivalences.filter((food) => food.foodName.toLowerCase().includes(needle));
+        if (needle && foods.length === 0) return null;
+        const open = openId === group.id;
+        const preview = needle && !nameHit ? foods.map((food) => food.foodName).slice(0, 3).join(", ") : `${group.dailyPortionLimit} por día · ${group.equivalences.length} ${group.equivalences.length === 1 ? "alimento" : "alimentos"}`;
+        return (
+          <div className="group-block" key={group.id} id={`grupo-${group.id}`}>
+            <button
+              className={open ? "group-nav-item on" : "group-nav-item"}
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpenId(open ? "" : group.id)}
+            >
+              <i className="dot" style={{ background: group.color }} />
+              <span>
+                <b>{group.name.trim() || "Grupo nuevo"}</b>
+                <small>{preview}</small>
+              </span>
+              <em>{open ? "Cerrar" : "Abrir"}</em>
             </button>
+            {open && (
+              <article className="card group-edit">
+                <div className="ghead">
+                  <input aria-label="Nombre del grupo" value={group.name} placeholder="Nombre del grupo" onChange={(event) => updateGroup(group.id, { name: event.target.value })} />
+                  <button className="text-btn" type="button" onClick={() => { setDraft({ ...draft, groups: draft.groups.filter((item) => item.id !== group.id) }); setOpenId(""); }}>
+                    Quitar
+                  </button>
+                </div>
+                <div className="swatches">
+                  {COLORS.map((color) => (
+                    <button key={color} className={group.color === color ? "swatch on" : "swatch"} style={{ background: color }} type="button" aria-label={color} onClick={() => updateGroup(group.id, { color })} />
+                  ))}
+                </div>
+                <div className="split">
+                  <label className="field">
+                    <span>Porciones por día</span>
+                    <input type="number" min="0" step="0.5" value={group.dailyPortionLimit} onChange={(event) => updateGroup(group.id, { dailyPortionLimit: Number(event.target.value) })} />
+                  </label>
+                  <label className="field">
+                    <span>Unidad</span>
+                    <input value={group.unit} onChange={(event) => updateGroup(group.id, { unit: event.target.value })} />
+                  </label>
+                </div>
+                <textarea placeholder="Descripción opcional" value={group.description} onChange={(event) => updateGroup(group.id, { description: event.target.value })} />
+                {needle && !nameHit && <p className="hint">Mostrando {foods.length} de {group.equivalences.length} alimentos.</p>}
+                {foods.map((food) => (
+                  <div className="food-edit" key={food.id}>
+                    <label className="field name">
+                      <span>Alimento</span>
+                      <input placeholder="Alimento" value={food.foodName} onChange={(event) => updateFood(group.id, food.id, { foodName: event.target.value })} />
+                    </label>
+                    <label className="field">
+                      <span>Cantidad</span>
+                      <input type="number" min="0" step="0.5" value={food.quantity} onChange={(event) => updateFood(group.id, food.id, { quantity: Number(event.target.value) })} />
+                    </label>
+                    <label className="field">
+                      <span>Unidad</span>
+                      <input value={food.unit} onChange={(event) => updateFood(group.id, food.id, { unit: event.target.value })} />
+                    </label>
+                    <label className="field">
+                      <span>Porciones</span>
+                      <input type="number" min="0" step="0.5" value={food.portions} onChange={(event) => updateFood(group.id, food.id, { portions: Number(event.target.value) })} />
+                    </label>
+                    <button className="text-btn quit" type="button" onClick={() => updateGroup(group.id, { equivalences: group.equivalences.filter((item) => item.id !== food.id) })}>
+                      Quitar
+                    </button>
+                  </div>
+                ))}
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  onClick={() =>
+                    updateGroup(group.id, {
+                      equivalences: [...group.equivalences, { id: crypto.randomUUID(), foodName: "", quantity: 1, unit: "unidad", portions: 1, notes: "" }],
+                    })
+                  }
+                >
+                  Agregar alimento
+                </button>
+              </article>
+            )}
           </div>
-          <input value={group.name} placeholder="Nombre del grupo" onChange={(event) => updateGroup(group.id, { name: event.target.value })} />
-          <div className="swatches">
-            {COLORS.map((color) => (
-              <button key={color} className={group.color === color ? "swatch on" : "swatch"} style={{ background: color }} type="button" aria-label={color} onClick={() => updateGroup(group.id, { color })} />
-            ))}
-          </div>
-          <div className="split">
-            <label className="field">
-              <span>Porciones por día</span>
-              <input type="number" min="0" step="0.5" value={group.dailyPortionLimit} onChange={(event) => updateGroup(group.id, { dailyPortionLimit: Number(event.target.value) })} />
-            </label>
-            <label className="field">
-              <span>Unidad</span>
-              <input value={group.unit} onChange={(event) => updateGroup(group.id, { unit: event.target.value })} />
-            </label>
-          </div>
-          <textarea placeholder="Descripción opcional" value={group.description} onChange={(event) => updateGroup(group.id, { description: event.target.value })} />
-          {group.equivalences.map((food) => (
-            <div className="eq" key={food.id}>
-              <input placeholder="Alimento" value={food.foodName} onChange={(event) => updateFood(group.id, food.id, { foodName: event.target.value })} />
-              <div className="split">
-                <input type="number" min="0" step="0.5" aria-label="Cantidad" value={food.quantity} onChange={(event) => updateFood(group.id, food.id, { quantity: Number(event.target.value) })} />
-                <input aria-label="Unidad" value={food.unit} onChange={(event) => updateFood(group.id, food.id, { unit: event.target.value })} />
-                <input type="number" min="0" step="0.5" aria-label="Porciones" value={food.portions} onChange={(event) => updateFood(group.id, food.id, { portions: Number(event.target.value) })} />
-              </div>
-              <button className="text-btn" type="button" onClick={() => updateGroup(group.id, { equivalences: group.equivalences.filter((item) => item.id !== food.id) })}>
-                Quitar alimento
-              </button>
-            </div>
-          ))}
-          <button
-            className="btn btn-ghost"
-            type="button"
-            onClick={() =>
-              updateGroup(group.id, {
-                equivalences: [...group.equivalences, { id: crypto.randomUUID(), foodName: "", quantity: 1, unit: "unidad", portions: 1, notes: "" }],
-              })
-            }
-          >
-            Agregar alimento
-          </button>
-        </article>
-      ))}
+        );
+      })}
       </div>
 
-      <button
-        className="btn"
-        type="button"
-        onClick={() =>
-          setDraft({
-            ...draft,
-            groups: [
-              ...draft.groups,
-              {
-                id: crypto.randomUUID(),
-                name: "",
-                description: "",
-                dailyPortionLimit: 1,
-                unit: "porción",
-                displayOrder: draft.groups.length,
-                color: COLORS[draft.groups.length % COLORS.length],
-                equivalences: [],
-              },
-            ],
-          })
-        }
-      >
-        Agregar grupo
+      <button className="btn" type="button" onClick={() => setAddingGroup((value) => !value)}>
+        {addingGroup ? "Cerrar" : "Agregar grupo"}
       </button>
-
-      <section className="card" style={{ padding: 16, display: "grid", gap: 10 }}>
-        <h2 style={{ fontSize: 28 }}>Consumo libre</h2>
-        <p className="hint">Solo lo que definas acá. No se completa solo.</p>
-        {draft.freeFoods.map((food) => (
-          <div className="eq" key={food.id}>
-            <input placeholder="Nombre" value={food.name} onChange={(event) => setDraft({ ...draft, freeFoods: draft.freeFoods.map((item) => (item.id === food.id ? { ...item, name: event.target.value } : item)) })} />
-            <input placeholder="Descripción" value={food.description} onChange={(event) => setDraft({ ...draft, freeFoods: draft.freeFoods.map((item) => (item.id === food.id ? { ...item, description: event.target.value } : item)) })} />
-            <button className="text-btn" type="button" onClick={() => setDraft({ ...draft, freeFoods: draft.freeFoods.filter((item) => item.id !== food.id) })}>
-              Quitar
-            </button>
+      {addingGroup && (
+        <section className="card group-suggest">
+          <div>
+            <p className="kicker">Los que usás</p>
+            <p className="hint">Elegí uno o escribí otro nombre.</p>
           </div>
-        ))}
-        <button className="btn btn-ghost" type="button" onClick={() => setDraft({ ...draft, freeFoods: [...draft.freeFoods, { id: crypto.randomUUID(), name: "", description: "", notes: "" }] })}>
-          Agregar consumo libre
-        </button>
-      </section>
+          <div className="suggest-chips">
+            {USUAL_GROUPS.filter((label) => !draft.groups.some((group) => foldName(group.name) === foldName(label))).map((label) => (
+              <button key={label} className="chip" type="button" onClick={() => addGroup(label)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {USUAL_GROUPS.every((label) => draft.groups.some((group) => foldName(group.name) === foldName(label))) && (
+            <p className="hint">Esos grupos ya están en este plan.</p>
+          )}
+          <form
+            className="suggest-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              addGroup(customGroup);
+            }}
+          >
+            <input value={customGroup} onChange={(event) => setCustomGroup(event.target.value)} placeholder="Otro nombre" aria-label="Nombre personalizado del grupo" />
+            <button className="btn btn-primary" type="submit" disabled={!customGroup.trim()}>
+              Agregar
+            </button>
+          </form>
+        </section>
+      )}
+
+      {(!needle || "consumo libre".includes(needle) || draft.freeFoods.some((food) => `${food.name} ${food.description}`.toLowerCase().includes(needle))) && (
+        <div className="group-block">
+          <button className={freeOpen ? "group-nav-item on" : "group-nav-item"} type="button" aria-expanded={freeOpen} onClick={() => setFreeOpen((value) => !value)}>
+            <i className="dot" style={{ background: "#7d8b74" }} />
+            <span>
+              <b>Consumo libre</b>
+              <small>
+                {needle && !"consumo libre".includes(needle)
+                  ? draft.freeFoods.filter((food) => `${food.name} ${food.description}`.toLowerCase().includes(needle)).map((food) => food.name).slice(0, 3).join(", ")
+                  : `${draft.freeFoods.length} ${draft.freeFoods.length === 1 ? "alimento" : "alimentos"} · no suma porciones`}
+              </small>
+            </span>
+            <em>{freeOpen ? "Cerrar" : "Abrir"}</em>
+          </button>
+          {freeOpen && (
+            <article className="card group-edit">
+              <p className="hint">Solo lo que definas acá. No se descuenta de ningún grupo.</p>
+              {(needle && !"consumo libre".includes(needle) ? draft.freeFoods.filter((food) => `${food.name} ${food.description}`.toLowerCase().includes(needle)) : draft.freeFoods).map((food) => (
+                <div className="free-edit" key={food.id}>
+                  <label className="field">
+                    <span>Nombre</span>
+                    <input placeholder="Nombre" value={food.name} onChange={(event) => setDraft({ ...draft, freeFoods: draft.freeFoods.map((item) => (item.id === food.id ? { ...item, name: event.target.value } : item)) })} />
+                  </label>
+                  <label className="field">
+                    <span>Descripción</span>
+                    <input placeholder="Descripción" value={food.description} onChange={(event) => setDraft({ ...draft, freeFoods: draft.freeFoods.map((item) => (item.id === food.id ? { ...item, description: event.target.value } : item)) })} />
+                  </label>
+                  <button className="text-btn quit" type="button" onClick={() => setDraft({ ...draft, freeFoods: draft.freeFoods.filter((item) => item.id !== food.id) })}>
+                    Quitar
+                  </button>
+                </div>
+              ))}
+              <button className="btn btn-ghost" type="button" onClick={() => { setDraft({ ...draft, freeFoods: [...draft.freeFoods, { id: crypto.randomUUID(), name: "", description: "", notes: "" }] }); setFreeOpen(true); }}>
+                Agregar
+              </button>
+            </article>
+          )}
+        </div>
+      )}
 
       {detail.plan.versions.length > 0 && (
         <section className="card" style={{ padding: 16 }}>

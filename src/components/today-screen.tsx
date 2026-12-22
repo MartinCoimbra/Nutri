@@ -23,6 +23,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
   const [day, setDay] = useState<DayResponse | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [toastTone, setToastTone] = useState<"ok" | "bad">("ok");
   const [pending, setPending] = useState(false);
   const [log, setLog] = useState<null | { groupId?: string; equivalenceId?: string; editing?: (DayItem & { ids: string[] }) | null }>(null);
   const [focusGroup, setFocusGroup] = useState<string | null>(null);
@@ -76,6 +77,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
       } else {
         setDay(next);
       }
+      setToastTone("ok");
       setToast(log.editing ? "Actualizamos el registro" : "Comida registrada");
       if (log.editing) setLog(null);
     } finally {
@@ -93,8 +95,10 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
       }
       if (latest) setDay(latest);
       setLog(null);
+      setToastTone("ok");
       setToast("Eliminamos el registro");
     } catch (caught) {
+      setToastTone("bad");
       setToast(caught instanceof Error ? caught.message : "No se pudo eliminar");
     } finally {
       setPending(false);
@@ -261,7 +265,7 @@ function TodayBody({ dateParam }: { dateParam: string | null }) {
           +
         </button>
       )}
-      <Toast text={toast} />
+      <Toast text={toast} tone={toastTone} />
       {focusGroup && (
         <GroupEaten
           name={day.groups.find((group) => group.id === focusGroup)?.name || "Este grupo"}
@@ -363,15 +367,13 @@ function GroupCard({ group, onAdd, onSee }: { group: GroupSummary; onAdd: () => 
   return (
     <article className="gcard" data-status={group.status}>
       <div className="ghead">
-        <div>
-          <div className="remain">
-            {amount}
-            <small>{caption}</small>
-          </div>
-          <h2>
-            <i className="dot" style={{ background: group.color }} />
-            {group.name}
-          </h2>
+        <h2>
+          <i className="dot" style={{ background: group.color }} />
+          {group.name}
+        </h2>
+        <div className="remain">
+          {amount}
+          <small>{caption}</small>
         </div>
       </div>
       <Bar value={ratio} />

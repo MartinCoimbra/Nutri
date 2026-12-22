@@ -14,6 +14,7 @@ export function PlanScreen() {
 function PlanBody() {
   const [data, setData] = useState<PlanResponse | null>(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     api<PlanResponse>("/api/patient/plan")
@@ -24,6 +25,15 @@ function PlanBody() {
   if (error) return <p className="error">{error}</p>;
   if (!data) return <div className="skel" />;
   if (!data.plan) return <Empty title="Sin plan publicado" text="Cuando se publique, vas a ver tus grupos, porciones y equivalencias." />;
+
+  const q = query.trim().toLowerCase();
+  const shown = data.plan.groups.flatMap((group) => {
+    if (!q) return [group];
+    const nameHit = group.name.toLowerCase().includes(q);
+    const equivalences = nameHit ? group.equivalences : group.equivalences.filter((food) => food.foodName.toLowerCase().includes(q));
+    if (!nameHit && equivalences.length === 0) return [];
+    return [{ ...group, equivalences }];
+  });
 
   return (
     <div className="stack">
@@ -44,8 +54,12 @@ function PlanBody() {
         </div>
       )}
       {data.publishedAt && <p className="hint">Publicado {formatShort(data.publishedAt.slice(0, 10))} · {data.changeSummary}</p>}
+      <div className="finder">
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar grupo o alimento" aria-label="Buscar en el plan" />
+      </div>
       <div className="groups">
-      {data.plan.groups.map((group) => (
+      {shown.length === 0 && <p className="hint">No hay grupos ni alimentos con ese nombre.</p>}
+      {shown.map((group) => (
         <article className="card" key={group.id} style={{ padding: 16 }}>
           <div className="ghead">
             <h2 style={{ fontSize: 28 }}>

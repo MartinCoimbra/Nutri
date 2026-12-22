@@ -20,6 +20,9 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/") {
     window.location.href = "/"
   }
-  if (!res.ok) throw new ApiError(res.status, data.error || "No se pudo completar la acción")
+  if (!res.ok) {
+    const message = data.error || (res.status === 413 ? "El archivo es demasiado pesado." : "No se pudo completar la acción")
+    throw new ApiError(res.status, message)
+  }
   return data as T
 }

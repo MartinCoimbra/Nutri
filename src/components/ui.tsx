@@ -45,10 +45,10 @@ export function Empty({ title, text }: { title: string; text: string }) {
   );
 }
 
-export function Toast({ text }: { text: string | null }) {
+export function Toast({ text, tone = "ok" }: { text: string | null; tone?: "ok" | "bad" }) {
   if (!text) return null;
   return (
-    <div className="toast" role="status">
+    <div className={tone === "bad" ? "toast bad" : "toast"} role="status">
       {text}
     </div>
   );

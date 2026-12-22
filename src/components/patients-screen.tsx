@@ -6,7 +6,6 @@ import type { Overview } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Gate } from "./gate";
-import { MiniWeek } from "./progress-screen";
 import { PanelFrame } from "./shells";
 
 export function PatientsScreen() {
@@ -59,7 +58,9 @@ function Body() {
         <p className="kicker">{data.stats.patients} en tu cartera</p>
         <h1>Pacientes</h1>
       </div>
-      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar paciente" />
+      <div className="finder">
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar paciente" aria-label="Buscar paciente" />
+      </div>
       <button className="btn btn-primary" type="button" onClick={() => setOpen((value) => !value)}>
         {open ? "Cerrar" : "Nuevo paciente"}
       </button>
@@ -84,28 +85,53 @@ function Body() {
         </form>
       )}
       <div className="people">
+      {patients.length === 0 && <p className="hint">No hay pacientes con ese nombre o correo.</p>}
       {patients.map((patient) => (
-        <article className="card person track-person" key={patient.id}>
-          <a href={`/panel/pacientes/${patient.id}`} style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <article className="card patient-row" key={patient.id}>
+          <a className="patient-id" href={`/panel/pacientes/${patient.id}`}>
             <div className="avatar">{patient.name.slice(0, 1)}</div>
             <div>
               <h3>{patient.name}</h3>
               <p>{patient.email}</p>
+              <WeekMarks week={patient.tracking.week} />
             </div>
           </a>
-          <MiniWeek week={patient.tracking.week} />
           <div className="pills">
             <span className={patient.status === "ACTIVE" ? "pill" : "pill off"}>{patient.status === "ACTIVE" ? "Activo" : "Inactivo"}</span>
             {!patient.hasPlan && <span className="pill wait">Sin plan</span>}
             {patient.pending && <span className="pill wait">Sin publicar</span>}
             {patient.hasPlan && <span className="pill">Versión {patient.version}</span>}
             <a className="pill" href={`/panel/pacientes/${patient.id}/seguimiento`}>
-              Ver seguimiento
+              Seguimiento
             </a>
           </div>
         </article>
       ))}
       </div>
+    </div>
+  );
+}
+
+const DAY_LETTER = ["D", "L", "M", "X", "J", "V", "S"];
+
+function WeekMarks({ week }: { week: { date: string; count: number; over: boolean }[] }) {
+  const logged = week.filter((day) => day.count > 0).length;
+  const caption = logged === 0 ? "Sin registros" : `${logged} de 7 días`;
+  return (
+    <div className="week-marks" aria-label={`Esta semana, ${caption}`}>
+      <div className="week-dots" aria-hidden="true">
+        {week.map((day) => {
+          const [year, month, date] = day.date.split("-").map(Number);
+          const letter = DAY_LETTER[new Date(year, month - 1, date).getDay()];
+          return (
+            <span key={day.date}>
+              {letter}
+              <i className={day.over ? "hot" : day.count > 0 ? "on" : ""} />
+            </span>
+          );
+        })}
+      </div>
+      <em>{caption}</em>
     </div>
   );
 }

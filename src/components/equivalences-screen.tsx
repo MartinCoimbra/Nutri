@@ -36,8 +36,8 @@ function Body({ groupId }: { groupId: string | null }) {
   if (!plan.plan) return <Empty title="Sin equivalencias" text="Van a aparecer cuando tu nutricionista publique el plan." />;
 
   const groups = plan.plan.groups;
-  const active = group === "todos" ? groups : groups.filter((item) => item.id === group);
   const q = query.trim().toLowerCase();
+  const active = q || group === "todos" ? groups : groups.filter((item) => item.id === group);
 
   async function save(input: LogSave) {
     setPending(true);
@@ -63,7 +63,10 @@ function Body({ groupId }: { groupId: string | null }) {
         <h1>¿Qué comiste?</h1>
         <p>Elegí un alimento y registralo en el día de hoy.</p>
       </div>
-      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar alimento" />
+      <div className="finder">
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar alimento" aria-label="Buscar alimento" />
+      </div>
+      {q && <p className="hint">La búsqueda mira todos los grupos.</p>}
       <div className="chips">
         <button className={group === "todos" ? "chip on" : "chip"} type="button" onClick={() => setGroup("todos")}>
           Todos
@@ -75,6 +78,9 @@ function Body({ groupId }: { groupId: string | null }) {
         ))}
       </div>
       <div className="groups">
+      {active.every((item) => item.equivalences.every((food) => !food.foodName.toLowerCase().includes(q))) && (
+        <p className="hint">No hay alimentos con ese nombre.</p>
+      )}
       {active.map((item) => {
         const foods = item.equivalences.filter((food) => food.foodName.toLowerCase().includes(q));
         if (foods.length === 0) return null;
