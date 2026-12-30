@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint",
-    "test": "tsx --test src/lib/rules.test.ts src/lib/import.test.ts",
+    "test": "tsx --test src/lib/rules.test.ts src/lib/import.test.ts src/lib/backup.test.ts",
     "db:import": "tsx --env-file=.env.local src/lib/import-to-supabase.ts"
   },
   "dependencies": {

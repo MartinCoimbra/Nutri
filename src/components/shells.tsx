@@ -78,6 +78,9 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
         <Link className={path.startsWith("/panel/seguimiento") || path.endsWith("/seguimiento") ? "btn btn-primary" : "btn btn-ghost"} href="/panel/seguimiento">
           Seguimiento
         </Link>
+        <Link className={path.startsWith("/panel/respaldo") ? "btn btn-primary" : "btn btn-ghost"} href="/panel/respaldo">
+          Copia de seguridad
+        </Link>
         <button className="text-btn" style={{ justifySelf: "start" }} onClick={() => logout()} type="button">
           Salir
         </button>
@@ -106,6 +109,10 @@ export function PanelFrame({ children }: { children: React.ReactNode }) {
         <Link href="/panel/seguimiento" className={path.startsWith("/panel/seguimiento") || path.endsWith("/seguimiento") ? "on" : ""}>
           <Icon name="cal" />
           Seguimiento
+        </Link>
+        <Link href="/panel/respaldo" className={path.startsWith("/panel/respaldo") ? "on" : ""}>
+          <Icon name="plan" />
+          Copia
         </Link>
       </nav>
     </div>
